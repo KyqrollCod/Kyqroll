@@ -180,6 +180,13 @@ thumbnail:
     blue:   {text: ["#FFFFFF", "#FFFFFF"], key: ["#7DF3FF", "#1E7BFF"], stroke: "#03102A", outer: "#FFFFFF", accent: "#1E7BFF"}
     purple: {text: ["#FFFFFF", "#FFFFFF"], key: ["#E2C6FF", "#8A3CFF"], stroke: "#14002E", outer: "#FFFFFF", accent: "#9146FF"}
     mono:   {text: ["#FFFFFF", "#E6E6E6"], key: ["#FF5A5A", "#C00000"], stroke: "#000000", outer: null, accent: "#C00000"}
+    # まじめにヤバシティ: 『』の語（メンバー名など）を公式の字幕色で。thumbnail_palette: ゾム のように指定
+    鬱先生:     {text: ["#FFFFFF", "#FFFFFF"], key: ["#9CC8FF", "#1E5BFF"], stroke: "#000000", outer: "#FFFFFF", accent: "#1E5BFF"}
+    エーミール: {text: ["#FFFFFF", "#FFFFFF"], key: ["#F0C08A", "#8A5A2B"], stroke: "#000000", outer: "#FFFFFF", accent: "#8A5A2B"}
+    シャオロン: {text: ["#FFFFFF", "#FFFFFF"], key: ["#FFF65C", "#FFB800"], stroke: "#000000", outer: null, accent: "#E0A800"}
+    ショッピ:   {text: ["#FFFFFF", "#FFFFFF"], key: ["#E2C6FF", "#8A3CFF"], stroke: "#000000", outer: "#FFFFFF", accent: "#8A3CFF"}
+    ゾム:       {text: ["#FFFFFF", "#FFFFFF"], key: ["#8CFFA6", "#12A03C"], stroke: "#000000", outer: "#FFFFFF", accent: "#12A03C"}
+    トントン:   {text: ["#FFFFFF", "#FFFFFF"], key: ["#FF8A8A", "#E01010"], stroke: "#000000", outer: "#FFFFFF", accent: "#E01010"}
 
 analysis:
   bin_sec: 1.0

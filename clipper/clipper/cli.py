@@ -297,8 +297,18 @@ def cmd_align(a):
                 est_w = [(float(x["start"]), float(x["end"])) if x.get("_m") else None for x in lines_w]
                 est_c = ctc_starts(lines, v, s0, s0, s1)
             timing += [dict(t, clip=c["id"]) for t in combine_timing(lines, est_w, est_c, speech_on(v, s0), s0, s1)]
-        for ln in lines:
+        # Hand-checked start times (source seconds) win over every estimate: `sub_at: {text: sec}`,
+        # text as in the script without '@話者:' / '*' / line breaks. Keeps each line's duration.
+        pins = {str(k).replace("\n", ""): float(v) for k, v in (c.get("sub_at") or {}).items()}
+        for i, ln in enumerate(lines):
             ln.pop("_m", None)
+            key = ln["text"].replace("\n", "").lstrip("*")
+            if key in pins:
+                dur = float(ln["end"]) - float(ln["start"])
+                nxt = float(lines[i + 1]["start"]) if i + 1 < len(lines) else s1
+                ln["start"] = pins[key]
+                ln["end"] = min(max(pins[key] + max(dur, 0.6), pins[key] + 0.6), max(nxt, pins[key] + 0.6))
+                print(f"  {c['id']}: 「{key}」の開始を手で指定 {pins[key]}")
         print(f"  {c['id']}: {len(lines)} lines" + "".join(f"\n      - {w}" for w in warn))
         bad |= bool(warn)
     if timing:

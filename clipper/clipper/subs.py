@@ -395,6 +395,7 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
             hook_lines = wrap(clip["hook"], hk["max_chars_per_line"], 2)
             av = clip.get("_av") or cfg.get("avatar") or {}
             hy = av.get("hook_y", hk["y"]) if layout in ("avatar", "stack") else hk["y"]
+            hy = int(clip.get("hook_y", hy))   # per clip: e.g. hook in the top black area when the game's own text box sits low
             hx, hsc = cx, 100
             if cfg.get("safe") and hy + len(hook_lines) * hk["font_size"] > H * 0.55:
                 # A low hook (letterbox) must stay clear of the like/comment column too.
@@ -419,6 +420,7 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
     bottom = sc["bottom_y"]
     if layout in ("avatar", "stack"):
         bottom = (clip.get("_av") or cfg.get("avatar") or {}).get("subs_bottom_y", bottom)
+    bottom = int(clip.get("subs_bottom_y", bottom))   # per clip: e.g. below the game frame in letterbox
     for ln in lines_out:
         rows = wrap(ln["text"], sc["max_chars_per_line"], sc["max_lines"])
         body = "\\N".join(_esc(r) for r in rows)
