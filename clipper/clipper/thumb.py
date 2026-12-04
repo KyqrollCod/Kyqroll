@@ -84,7 +84,7 @@ def design(st, seed="", font=None, palette=None, style=None):
 
 
 def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=None, focus=None, seed="",
-                   font=None, palette=None, quotes=None, partner=None):
+                   font=None, palette=None, quotes=None, partner=None, tag=None):
     """style: caption / quotes / face / comment / drama (unset → rotates per stream + clip number).
     quotes: [{"text", "speaker"}] lines said in the clip (for quotes / comment)."""
     style = style if style in STYLES else AUTO_STYLES[_pick("style", seed, len(AUTO_STYLES))]
@@ -122,7 +122,7 @@ def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=
             q = quotes[0]
             _comment(img, q["text"], dz, bottom=top - 16, speaker=q.get("speaker") or "配信者", avatar=avatar,
                      partner=partner)
-    _tag(img, dz)
+    _tag(img, dz, tag)
     img.convert("RGB").save(out_path, quality=95)
     return out_path
 
@@ -410,18 +410,21 @@ def _comment(img, text, dz, bottom, speaker="配信者", avatar=None, partner=No
     img.alpha_composite(card, (x, y))
 
 
-def _tag(img, dz):
-    """Small channel tag top-left in the accent colour (the series' own mark)."""
+def _tag(img, dz, txt=None):
+    """Small channel tag top-left in the accent colour (the series' own mark). `txt` comes from the
+    package's `thumb_tag` (e.g. 【切り抜き】, which the まじめにヤバシティ guideline requires on thumbnails)."""
     W, H = img.size
-    f = _font(dz, 30)
-    txt = "ろあろああ"
+    size = 30 if not txt else 40
+    txt = txt or "ろあろああ"
+    f = _font(dz, size)
     d = ImageDraw.Draw(img)
     w = int(d.textlength(txt, font=f))
-    d.rounded_rectangle([18, 16, 18 + w + 30, 16 + 46], radius=10, fill=dz["accent"])
-    d.text((18 + 15, 16 + 23), txt, font=f, fill="#FFFFFF", anchor="lm")
+    h = int(size * 1.55)
+    d.rounded_rectangle([18, 16, 18 + w + 30, 16 + h], radius=10, fill=dz["accent"])
+    d.text((18 + 15, 16 + h // 2), txt, font=f, fill="#FFFFFF", anchor="lm")
 
 
-def make_short_cover(src, t, text, st, out_path, avatar=None, seed="", palette=None, font=None, focus=None):
+def make_short_cover(src, t, text, st, out_path, avatar=None, seed="", palette=None, font=None, focus=None, tag=None):
     """Vertical cover for a Short (1080x1920). Owner 2026-11-27: the first version was weak (small
     text, dark frame). Now: the payoff frame zoomed in and brightened so the situation reads at a
     glance, a huge two-line headline on a dark plate across the top (the second line, the payoff,
@@ -455,7 +458,7 @@ def make_short_cover(src, t, text, st, out_path, avatar=None, seed="", palette=N
     _block(img, lines, f, size, dz, W // 2, int(H * 0.05) + int(size * 0.35) + int(size * 1.08 * len(lines)), anchor="md")
     if avatar and os.path.exists(avatar):
         _sticker(img, avatar, dz, right=True, height=H * 0.26, bottom=0.02, inset=0.78)
-    _tag(img, dz)
+    _tag(img, dz, tag)
     img.convert("RGB").save(out_path, quality=92)
     return out_path
 

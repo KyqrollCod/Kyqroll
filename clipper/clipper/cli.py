@@ -168,7 +168,8 @@ def cmd_render(a):
                                               c.get("cover_text") or c["hook"], st,
                                               os.path.join(out_dir, f"{c['id']}_cover.jpg"),
                                               avatar=c.get("avatar") or pkg.get("avatar"),
-                                              seed=f"{os.path.basename(wd)}:{c['id']}", focus=c.get("cover_focus"))
+                                              seed=f"{os.path.basename(wd)}:{c['id']}", focus=c.get("cover_focus"),
+                                              tag=pkg.get("thumb_tag"))
             except Exception as e:   # a cover must never fail the build
                 print(f"  {c['id']}: 表紙を作れませんでした（{e}）")
         if c.get("format") == "long" and c.get("thumbnail_text"):
@@ -179,7 +180,8 @@ def cmd_render(a):
                                             seed=f"{os.path.basename(wd)}:{c['id']}",
                                             font=c.get("thumbnail_font"), palette=c.get("thumbnail_palette"),
                                             quotes=c.get("thumbnail_quotes") or thumb_quotes(c),
-                                            partner=c.get("partner_name") or pkg.get("partner_name"))
+                                            partner=c.get("partner_name") or pkg.get("partner_name"),
+                                            tag=pkg.get("thumb_tag"))
         reports.append(r)
         print(f"  {r['id']}: {r['duration']}s ({r['segments']} segments, -{r['removed_sec']}s) -> {out}")
     _merge_json(os.path.join(out_dir, "render.json"), reports, lambda r: r["id"])
