@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>教室のお知らせ・連絡の文例集</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#2b2622; --sub:#6b625a; --line:#e3d8c8; --accent:#3f7a5c; --warm:#fbf6ee; --mark:#fff2c4; --red:#a33a2b; }
+  * { box-sizing: border-box; }
+  body { font-family: "Yu Gothic", "YuGothic", "Meiryo", sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.75; margin: 0; }
+  h1 { font-size: 24pt; line-height: 1.35; margin: 0 0 6mm; }
+  h2 { font-size: 15pt; border-left: 6px solid var(--accent); padding: 1mm 0 1mm 4mm; margin: 0 0 5mm; page-break-after: avoid; }
+  h3 { font-size: 12pt; margin: 6mm 0 2mm; color: var(--accent); page-break-after: avoid; }
+  p { margin: 0 0 3mm; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .cover { height: 260mm; display: flex; flex-direction: column; justify-content: center; background: var(--warm); padding: 0 14mm; margin: -16mm -15mm 0; }
+  .cover .kicker { color: var(--accent); font-weight: 700; letter-spacing: .15em; font-size: 11pt; }
+  .cover h1 { font-size: 30pt; margin-top: 6mm; }
+  .cover .lead { font-size: 13pt; color: var(--sub); }
+  .cover ul { font-size: 11.5pt; margin-top: 8mm; }
+  .box { border: 1.5px solid var(--line); border-radius: 3mm; padding: 4mm 5mm; margin: 3mm 0 4mm; page-break-inside: avoid; }
+  .box.fill { background: #fffdf8; }
+  .box.ng { border-color: #e8c4bd; background: #fdf4f2; }
+  .box.ok { border-color: #bfd9c9; background: #f3f9f5; }
+  .tag { display: inline-block; font-size: 8.5pt; font-weight: 700; border-radius: 1mm; padding: 0 2mm; margin-right: 2mm; color: #fff; background: var(--accent); }
+  .tag.ng { background: var(--red); }
+  .blank { background: var(--mark); padding: 0 1mm; border-radius: 1mm; }
+  .q { font-weight: 700; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.8pt; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 2mm 2.5mm; vertical-align: top; text-align: left; }
+  th { background: var(--warm); font-weight: 700; }
+  .small { font-size: 9pt; color: var(--sub); }
+  ol, ul { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  .check li { list-style: none; margin-left: -6mm; }
+  .check li::before { content: "□ "; font-weight: 700; color: var(--accent); }
+  .flow { display: flex; gap: 2mm; margin: 2mm 0 4mm; }
+  .flow div { flex: 1; border: 1.5px solid var(--line); border-radius: 2mm; padding: 2mm; font-size: 9pt; text-align: center; background: #fff; }
+  .flow b { display: block; font-size: 10pt; color: var(--accent); }
+  .ex { border-left: 3px solid var(--line); padding-left: 4mm; margin: 2mm 0 4mm; }
+  .ex p { margin-bottom: 2mm; }
+  footer.note { margin-top: 6mm; font-size: 8.5pt; color: var(--sub); }
+
+  body { font-size: 9.6pt; line-height: 1.6; }
+  h2 { margin-bottom: 3mm; } h3 { margin: 3.5mm 0 1.5mm; }
+  .box { padding: 2.5mm 4mm; margin: 2mm 0 2.5mm; }
+  .box p { margin-bottom: 1.5mm; }
+  .cover .kicker { padding-left: 1mm; }
+</style>
+</head>
+<body>
+<!-- 1 cover -->
+<section class="page cover">
+  <div class="kicker">TEMPLATE KIT ／ 講師・教室・コーチ向け</div>
+  <h1>教室のお知らせ・<br>連絡の文例集</h1>
+  <p class="lead">月謝・お休み・振替・料金改定・退会まで。<br>生徒さんと保護者への「言いにくい連絡」を、そのまま使える文例で。</p>
+  <ul>
+    <li>場面別の文例 30（LINE向けの短い版／お便り・メール向けの丁寧な版）</li>
+    <li>月謝の案内・未納のご連絡・料金改定のお知らせ</li>
+    <li>休講・振替・年末年始と長期休み・天候による中止</li>
+    <li>発表会・イベント、体験後のご案内、退会の受付とお礼</li>
+    <li>送る前のチェックリストと、お知らせの年間カレンダー</li>
+  </ul>
+  <p class="small" style="margin-top:14mm">文例の教室名・講師名・金額・日付はすべて架空です。<br>このPDFの再配布・転売はご遠慮ください。</p>
+</section>
+
+<!-- 2 how to use -->
+<section class="page">
+  <h2>この文例集の使い方</h2>
+  <p>教室の連絡でいちばん時間がかかるのは、内容よりも<b>「失礼にならないか」「角が立たないか」</b>と迷う時間です。この文例集は、その迷いを減らすための下書きです。<span class="blank">　　</span>の部分を自分の教室に合わせて書き換えてください。</p>
+  <h3>2つの版を使い分ける</h3>
+  <table>
+    <tr><th style="width:22%">版</th><th>向いている場面</th><th style="width:30%">長さの目安</th></tr>
+    <tr><td><b>短い版</b></td><td>LINE公式・LINEの個別連絡、教室アプリの通知</td><td>3〜6行。スマホ1画面に収める</td></tr>
+    <tr><td><b>丁寧な版</b></td><td>お便り（紙）、メール、保護者向けの正式なお知らせ</td><td>あいさつ＋本文＋結び</td></tr>
+  </table>
+  <h3>どの文例にも共通する4つの順番</h3>
+  <div class="flow">
+    <div><b>1. 結論</b>何のお知らせか（休み・変更・お願い）</div>
+    <div><b>2. 日付と対象</b>いつ・だれに関係するか</div>
+    <div><b>3. してほしいこと</b>返信・振替の希望・持ち物など</div>
+    <div><b>4. 期限と窓口</b>いつまでに・どこへ</div>
+  </div>
+  <h3>3つの原則</h3>
+  <ol>
+    <li><b>お詫びは1回、理由は短く。</b>謝りすぎると、かえって大ごとに見えます。</li>
+    <li><b>相手にしてほしいことは1つの連絡に1つ。</b>2つ以上あるときは箇条書きにします。</li>
+    <li><b>お金と日付は数字で書く。</b>「来月から少し」ではなく「4月分から月6,500円（税込）」。</li>
+  </ol>
+  <h3>目次</h3>
+  <table>
+    <tr><td style="width:14%">①〜③</td><td>月謝・お支払い（案内／未納のご連絡 1回目・2回目）</td></tr>
+    <tr><td style="width:14%">④〜⑤</td><td>料金改定のお知らせ（予告・1か月前・よくある質問への答え方）</td></tr>
+    <tr><td style="width:14%">⑥〜⑩</td><td>休講・振替（講師都合／当日／天候・交通／振替のルールと締切）</td></tr>
+    <tr><td style="width:14%">⑪〜⑭</td><td>長期休み（年末年始・夏休み・GW）、時間割・場所の変更</td></tr>
+    <tr><td style="width:14%">⑮〜⑱</td><td>発表会・イベント（参加の確認／費用／当日の案内／お礼）</td></tr>
+    <tr><td style="width:14%">⑲〜㉓</td><td>入会まわり（予約確認・前日・体験のお礼・新年度のご案内）</td></tr>
+    <tr><td style="width:14%">㉔〜㉚</td><td>退会・休会、欠席・遅刻の連絡ルール、連絡方法の変更</td></tr>
+    <tr><td style="width:14%">巻末</td><td>送る前のチェックリスト、お知らせの年間カレンダー</td></tr>
+  </table>
+</section>
+
+<!-- 3 fees -->
+<section class="page">
+  <h2>月謝・お支払い</h2>
+  <h3>① 月謝のご案内（入会時・新年度）</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p><span class="blank">○○</span>さん、月謝のご案内です。<br>
+  ・月謝：月<span class="blank">6,000</span>円（税込）<br>
+  ・お支払い：毎月<span class="blank">27</span>日までに<span class="blank">口座振替／振込／レッスン時に現金</span><br>
+  ・お休みの月も月謝は同じです（振替は月<span class="blank">2</span>回まで）<br>
+  ご不明な点はこのLINEでお気軽にどうぞ。</p></div>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <p>このたびは<span class="blank">○○教室</span>にご入会いただき、ありがとうございます。月謝とお支払い方法についてご案内いたします。</p>
+  <p>月謝は月<span class="blank">6,000</span>円（税込）です。毎月<span class="blank">27</span>日までに、<span class="blank">下記の口座へのお振込み</span>をお願いいたします。振込手数料はご負担をお願いしております。<br>
+  ご都合でお休みされた月も、月謝は変わりません。お休みの回は月<span class="blank">2</span>回まで振替ができます。</p>
+  <p>ご不明な点がございましたら、お気軽にお尋ねください。</p></div>
+
+  <h3>② 未納のご連絡（1回目：確認のお願い）</h3>
+  <p class="small">1回目は「忘れているだけ」の前提で。責める言葉・「至急」は使いません。</p>
+  <div class="box ok"><span class="tag">短い版</span>
+  <p><span class="blank">○○</span>さん、いつもありがとうございます。<span class="blank">11</span>月分の月謝のご入金が、こちらでまだ確認できていません。行き違いでしたら申し訳ありません。お手数ですが、<span class="blank">12月5日</span>までにご確認いただけますと助かります。</p></div>
+
+  <h3>③ 未納のご連絡（2回目：期日のお願い）</h3>
+  <div class="box ok"><span class="tag">短い版</span>
+  <p><span class="blank">○○</span>さん、<span class="blank">11</span>月分の月謝の件で再度のご連絡です。<span class="blank">12月12日</span>までにお振込みをお願いできますでしょうか。ご事情があってお支払いの時期をご相談されたい場合は、このLINEでお知らせください。</p></div>
+  <div class="box ng"><span class="tag ng">避けたい例</span>
+  <p>「至急お支払いください。お支払いがない場合はレッスンをお断りします。」<br>
+  <span class="small">→ 1〜2回目で強い言葉を使うと、関係がこじれやすくなります。その後の対応（レッスンの一時停止など）は、入会時の規約に書いてある範囲で、別の連絡で個別にお伝えします。</span></p></div>
+</section>
+
+<!-- 4 price change -->
+<section class="page">
+  <h2>料金改定のお知らせ</h2>
+  <p>値上げの連絡は、<b>早めに・理由は短く・数字は正確に</b>が基本です。目安として、実施の<b>2〜3か月前</b>に予告し、1か月前にもう一度お知らせすると、受け止めてもらいやすくなります。</p>
+  <h3>④ 予告（2〜3か月前）</h3>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <p>いつも<span class="blank">○○教室</span>に通っていただき、ありがとうございます。</p>
+  <p>教材費や会場費などの値上がりが続いており、レッスンの内容を保つため、<span class="blank">2027年4月</span>分より月謝を改定させていただくことになりました。</p>
+  <table>
+    <tr><th>コース</th><th>現在</th><th><span class="blank">4月</span>分から</th></tr>
+    <tr><td><span class="blank">月3回・30分</span></td><td><span class="blank">6,000</span>円</td><td><span class="blank">6,500</span>円</td></tr>
+    <tr><td><span class="blank">月4回・45分</span></td><td><span class="blank">8,000</span>円</td><td><span class="blank">8,600</span>円</td></tr>
+  </table>
+  <p class="small">（金額はすべて税込）</p>
+  <p>ご負担をおかけし申し訳ありません。これからもひとりひとりに合わせたレッスンを続けてまいります。ご質問がありましたら、レッスンの際やLINEでお気軽にお声がけください。</p></div>
+
+  <h3>⑤ 1か月前のお知らせ（短い版）</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【再度のお知らせ】<span class="blank">4月</span>分から月謝が<span class="blank">6,500</span>円（税込）になります。<span class="blank">口座振替</span>の方は、手続きは不要です。ご不明な点はこのLINEでどうぞ。</p></div>
+
+  <h3>よくある質問への答え方</h3>
+  <table>
+    <tr><th style="width:35%">聞かれること</th><th>答え方の例</th></tr>
+    <tr><td>どうして上がるの？</td><td>「教材と会場の費用が上がったためです。レッスンの回数と時間は変わりません。」（理由は1文で）</td></tr>
+    <tr><td>回数を減らして同じ金額にできる？</td><td>用意できるコースがあれば案内する。なければ「今のところコースは<span class="blank">2</span>つだけです」と事実を伝える</td></tr>
+    <tr><td>やめようか迷っている</td><td>引き止めすぎず、「最終月までは今までどおり通えます」と退会の流れ（㉔）を案内する</td></tr>
+  </table>
+  <div class="box ng"><span class="tag ng">避けたい例</span>
+  <p>「心苦しいのですが…」を3回くり返す、金額を書かずに「少しだけ」と書く、改定の月を書かない。<br><span class="small">→ 迷いが伝わると、かえって不安を招きます。</span></p></div>
+</section>
+
+<!-- 5 cancel / makeup -->
+<section class="page">
+  <h2>休講・振替</h2>
+  <h3>⑥ 講師の都合で休講（1週間以上前）</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【休講のお知らせ】<span class="blank">12月18日（金）</span>は講師の都合でお休みします。ご迷惑をおかけしてすみません。振替は<span class="blank">12月21日（月）・23日（水）</span>の<span class="blank">16〜19時</span>で受け付けます。ご希望の日時を<span class="blank">12月14日</span>までにこのLINEでお知らせください。</p></div>
+
+  <h3>⑦ 当日の急な休講（体調不良など）</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【本日休講】申し訳ありません。講師の体調不良のため、本日<span class="blank">12月18日</span>のレッスンはお休みにさせてください。振替の日程は明日までにご連絡します。</p></div>
+
+  <h3>⑧ 天候・交通による中止</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【中止のお知らせ】大雪の予報のため、本日<span class="blank">1月15日</span>のレッスンは安全を優先して中止します。振替のご案内は後日お送りします。オンラインでの受講をご希望の方は、<span class="blank">14時</span>までにお知らせください。</p></div>
+  <p class="small">判断の基準（例：「警報が出たら中止」「○時に決めて連絡」）を、入会時のご案内に書いておくと、当日の問い合わせが減ります。</p>
+
+  <h3>⑨ 振替のルールのご案内</h3>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <p>お休みの際の振替についてご案内します。</p>
+  <ul>
+    <li>欠席のご連絡は、レッスン開始の<span class="blank">2時間前</span>までにお願いします。</li>
+    <li>振替は月<span class="blank">2</span>回まで、同じ月の中でご案内できる枠からお選びいただけます。</li>
+    <li>当日のご連絡がなかった回、翌月への持ち越しは、振替の対象外とさせていただきます。</li>
+    <li>講師の都合による休講は、すべて振替いたします。</li>
+  </ul>
+  <p>皆さまが気持ちよく通えるよう、ご協力をお願いいたします。</p></div>
+
+  <h3>⑩ 振替の締切が近いときのお知らせ</h3>
+  <div class="box ok"><span class="tag">短い版</span>
+  <p><span class="blank">○○</span>さん、<span class="blank">12</span>月の振替があと<span class="blank">1</span>回分残っています。<span class="blank">12月26日</span>までの空き枠は<span class="blank">22日 17時・24日 16時</span>です。ご希望があればお知らせください。</p></div>
+</section>
+
+<!-- 6 holidays -->
+<section class="page">
+  <h2>長期休み・時間割の変更</h2>
+  <h3>⑪ 年末年始のお休み</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【年末年始のお休み】<span class="blank">12月28日（月）〜1月4日（月）</span>はお休みです。年内の最終レッスンは<span class="blank">12月26日（土）</span>、新年は<span class="blank">1月5日（火）</span>からです。今年も通ってくださり、ありがとうございました。</p></div>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <p>本年も<span class="blank">○○教室</span>にお通いいただき、誠にありがとうございました。年末年始のお休みについてお知らせいたします。</p>
+  <p>休業期間：<span class="blank">12月28日（月）〜1月4日（月）</span><br>年内最終日：<span class="blank">12月26日（土）</span>／新年の開始：<span class="blank">1月5日（火）</span></p>
+  <p>休業中にいただいたご連絡は、<span class="blank">1月5日</span>以降に順にお返事いたします。来年もどうぞよろしくお願いいたします。</p></div>
+
+  <h3>⑫ 夏休み・GWのお休み</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【夏休みのお知らせ】<span class="blank">8月10日（火）〜15日（日）</span>はお休みです。この期間は月謝に含まれる回数に入りませんので、振替の必要はありません。</p></div>
+  <p class="small">「お休みの週が月謝の回数に含まれるかどうか」は、毎回ここで聞かれます。必ず1文で書きます。</p>
+
+  <h3>⑬ 時間割・曜日の変更</h3>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <p><span class="blank">4月</span>から、時間割の一部を次のとおり変更いたします。</p>
+  <table>
+    <tr><th>コース</th><th>現在</th><th>変更後</th></tr>
+    <tr><td><span class="blank">小学生クラス</span></td><td><span class="blank">火 16:00〜</span></td><td><span class="blank">水 16:30〜</span></td></tr>
+  </table>
+  <p>変更後の時間のご都合がつかない方は、<span class="blank">3月10日</span>までにお知らせください。ほかの枠をご案内いたします。</p></div>
+
+  <h3>⑭ 教室の場所・入口の変更</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【場所変更のお知らせ】<span class="blank">5月1日</span>から、レッスンは<span class="blank">2階の第2教室</span>で行います。入口は<span class="blank">建物の東側</span>です。当日迷ったらこのLINEにご連絡ください。</p></div>
+</section>
+
+<!-- 7 events -->
+<section class="page">
+  <h2>発表会・イベント</h2>
+  <h3>⑮ 発表会の参加確認</h3>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <p><span class="blank">○○教室</span>の発表会を、次のとおり開きます。日ごろの練習の成果を、ご家族の前で発表できる場にしたいと考えています。</p>
+  <table>
+    <tr><th style="width:28%">日時</th><td><span class="blank">2027年3月20日（土）13:00〜16:00</span></td></tr>
+    <tr><th>会場</th><td><span class="blank">○○市民ホール 小ホール</span></td></tr>
+    <tr><th>参加費</th><td><span class="blank">5,000</span>円（税込）<span class="small">（会場費・記念写真を含みます）</span></td></tr>
+    <tr><th>申込締切</th><td><span class="blank">1月31日（日）</span></td></tr>
+  </table>
+  <p>参加は自由です。参加・不参加を、締切までにお知らせください。迷っている方は、レッスンの際にご相談ください。</p></div>
+
+  <h3>⑯ 参加費のご案内</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>発表会へのお申込み、ありがとうございます。参加費<span class="blank">5,000</span>円（税込）は、<span class="blank">2月</span>の月謝と一緒にお支払いください。<span class="blank">2月20日</span>以降のキャンセルは、会場の準備のため参加費のご返金ができません。</p></div>
+  <p class="small">キャンセルの扱いは、申込の前に必ず書いておきます。後から決めるとトラブルの元になります。</p>
+
+  <h3>⑰ 当日のご案内（1週間前）</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【発表会のご案内】<span class="blank">3月20日（土）</span><br>
+  ・集合：<span class="blank">12:30</span>、<span class="blank">小ホール楽屋</span><br>
+  ・持ち物：<span class="blank">楽譜・上履き・飲み物</span><br>
+  ・出番：<span class="blank">○○</span>さんは<span class="blank">8</span>番目（<span class="blank">13:40</span>ごろ）<br>
+  ・撮影：客席からはOK、フラッシュはご遠慮ください</p></div>
+
+  <h3>⑱ 発表会のお礼</h3>
+  <div class="box ok"><span class="tag">短い版</span>
+  <p>発表会へのご参加、ありがとうございました。<span class="blank">○○</span>さんの<span class="blank">最後まで落ち着いた演奏</span>がとても印象に残りました。次の目標も、レッスンで一緒に決めていきましょう。</p></div>
+  <p class="small">お礼は全員同じ文にせず、一人ひとつだけ具体的なことを書くと伝わります。</p>
+</section>
+
+<!-- 8 joining -->
+<section class="page">
+  <h2>入会まわり</h2>
+  <h3>⑲ 体験レッスンの予約確認</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>体験レッスンのお申込み、ありがとうございます。<br>
+  ・日時：<span class="blank">12月12日（土）10:00〜10:30</span><br>
+  ・場所：<span class="blank">○○教室（○○駅から徒歩5分）</span><br>
+  ・持ち物：<span class="blank">特にありません</span><br>
+  ご都合が変わったら、このLINEでお知らせください。</p></div>
+
+  <h3>⑳ 体験レッスン前日のご連絡</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>明日<span class="blank">10:00</span>からの体験レッスン、お待ちしています。気をつけてお越しください。</p></div>
+
+  <h3>㉑ 体験のお礼と入会のご案内（当日〜翌日）</h3>
+  <div class="box ok"><span class="tag">短い版</span>
+  <p>本日は体験レッスンにお越しいただき、ありがとうございました。<span class="blank">○○</span>さんが<span class="blank">最後に1曲通して弾けたとき</span>の表情がとてもよかったです。<br>
+  入会をご希望の場合は、このLINEで「入会希望」とお送りください。月謝と曜日のご案内をお送りします。ご家庭で相談のうえ、ゆっくりお決めください。</p></div>
+
+  <h3>㉒ 体験後、返事がない方へ（1週間後に1回だけ）</h3>
+  <div class="box ok"><span class="tag">短い版</span>
+  <p>先日は体験レッスンにお越しいただき、ありがとうございました。<span class="blank">1月</span>の空き枠は<span class="blank">水曜16時・土曜11時</span>です。またご興味があるときに、いつでもご連絡ください。</p></div>
+  <div class="box ng"><span class="tag ng">避けたい例</span>
+  <p>何度も追いかける、「今月中に決めないと枠がなくなります」と根拠なくせかす。<br><span class="small">→ 連絡は1回だけ。空き枠が本当に少ないときだけ、事実として伝えます。</span></p></div>
+
+  <h3>㉓ 新年度のご案内</h3>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <p>いつもありがとうございます。<span class="blank">4月</span>からの新年度について、ご案内いたします。<br>
+  ・継続の方：手続きは不要です。曜日・時間の変更をご希望の方は<span class="blank">3月10日</span>までにお知らせください。<br>
+  ・教材：<span class="blank">新しいテキスト（1,320円・税込）</span>を<span class="blank">4月</span>の最初のレッスンでお渡しします。<br>
+  新しい学年も、どうぞよろしくお願いいたします。</p></div>
+</section>
+
+<!-- 9 leaving -->
+<section class="page">
+  <h2>退会・休会、欠席の連絡ルール</h2>
+  <h3>㉔ 退会のお申し出への返信</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>ご連絡ありがとうございます。退会の件、承りました。<br>
+  ・最終レッスン：<span class="blank">3月27日（土）</span><br>
+  ・最終の月謝：<span class="blank">3月</span>分まで<br>
+  ・お貸ししている<span class="blank">教材</span>は、最終日にお持ちください。<br>
+  これまで通ってくださり、本当にありがとうございました。</p></div>
+  <p class="small">退会の理由は、聞かれていなければ深く聞きません。最後の印象が、紹介や再入会につながります。</p>
+
+  <h3>㉕ 退会の手続きのご案内（規約の確認）</h3>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <p>退会をご希望の場合は、退会される月の<span class="blank">前月15日</span>までにお知らせください。それ以降のご連絡の場合は、翌月分の月謝までお支払いいただく決まりとなっております。口座振替の停止は、こちらで手続きいたします。</p></div>
+
+  <h3>㉖ 最後のレッスンのあとに</h3>
+  <div class="box ok"><span class="tag">短い版</span>
+  <p><span class="blank">○○</span>さん、<span class="blank">2</span>年間ありがとうございました。<span class="blank">初めて両手で弾けた日</span>のことをよく覚えています。またいつでも遊びに来てください。</p></div>
+
+  <h3>㉗ 休会のご相談への返信</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>ご相談ありがとうございます。休会は<span class="blank">最長3か月</span>までできます。休会中の月謝は<span class="blank">かかりません／月1,000円で枠をお取りします</span>。再開したい月が決まったら、前月の<span class="blank">20日</span>までにお知らせください。</p></div>
+
+  <h3>㉘ 欠席・遅刻の連絡ルール（入会時のご案内）</h3>
+  <div class="box fill"><span class="tag">丁寧な版</span>
+  <ul>
+    <li>欠席・遅刻のご連絡は、<span class="blank">LINE</span>でお願いします（電話は出られないことがあります）。</li>
+    <li>遅れて来られた場合も、終わりの時間は変わりません。</li>
+    <li><span class="blank">15</span>分以上遅れる場合は、欠席として振替のご案内をします。</li>
+  </ul></div>
+
+  <h3>㉙ 連絡なしの欠席が続いたとき</h3>
+  <div class="box ok"><span class="tag">短い版</span>
+  <p><span class="blank">○○</span>さん、最近お会いできていないので、ご連絡しました。お忙しい時期でしたら、振替や休会もご相談いただけます。お返事はご都合のよいときで大丈夫です。</p></div>
+
+  <h3>㉚ 連絡先・連絡方法の変更のお願い</h3>
+  <div class="box fill"><span class="tag">短い版</span>
+  <p>【お知らせ】<span class="blank">4月</span>から、教室からの連絡は<span class="blank">LINE公式アカウント</span>に一本化します。まだご登録がない方は、<span class="blank">教室の受付にあるQRコード</span>からご登録ください。</p></div>
+</section>
+
+<!-- 10 checklist -->
+<section class="page">
+  <h2>送る前のチェックリスト</h2>
+  <ul class="check">
+    <li>1行目で、何のお知らせか分かる（【休講】【料金改定】など）</li>
+    <li>日付に曜日が付いている。曜日と日付がずれていない</li>
+    <li>金額に「税込／税別」が書いてある</li>
+    <li>相手にしてほしいこと（返信・振替の希望・持ち物）が1つに絞れている</li>
+    <li>返信の期限と、連絡先（どこへ返すか）が書いてある</li>
+    <li>お詫びは1回だけ。理由は1文</li>
+    <li>個人あての内容（未納・欠席）を、グループや一斉配信で送っていない</li>
+    <li>ほかの生徒さんの名前・様子を書いていない</li>
+    <li>入会時の規約・ご案内と、書いた内容が食い違っていない</li>
+    <li>スマホで開いたとき、1画面目で要点が読める</li>
+  </ul>
+  <h3>お知らせの年間カレンダー（例）</h3>
+  <table>
+    <tr><th style="width:18%">時期</th><th>送るもの</th><th style="width:22%">文例</th></tr>
+    <tr><td>1月</td><td>新年のあいさつ・発表会の参加確認</td><td>⑮</td></tr>
+    <tr><td>2月</td><td>新年度のご案内・時間割の変更・料金改定の予告</td><td>㉓ ⑬ ④</td></tr>
+    <tr><td>3月</td><td>発表会の当日案内とお礼・料金改定の再告知・退会の受付</td><td>⑰ ⑱ ⑤ ㉔</td></tr>
+    <tr><td>4月</td><td>連絡ルールの再確認・入会のご案内</td><td>㉘ ①</td></tr>
+    <tr><td>4〜5月</td><td>GWのお休み</td><td>⑫</td></tr>
+    <tr><td>7月</td><td>夏休みのお休み・体験の受付</td><td>⑫ ⑲</td></tr>
+    <tr><td>11〜12月</td><td>年末年始のお休み・振替の締切</td><td>⑪ ⑩</td></tr>
+    <tr><td>随時</td><td>休講・天候による中止・未納のご連絡</td><td>⑥〜⑧ ② ③</td></tr>
+  </table>
+  <h3>ご注意</h3>
+  <ul class="small">
+    <li>文例の教室名・講師名・金額・日付・規約の内容はすべて架空です。ご自身の教室の規約に合わせて書き換えてください。</li>
+    <li>返金・解約・キャンセル料などの扱いは、入会時の規約が基準になります。個別の判断が必要なときは、公的な相談窓口や専門家にご確認ください。</li>
+    <li>構成・文例の作成に生成AIを補助として使っています。</li>
+  </ul>
+  <footer class="note">教室のお知らせ・連絡の文例集　／　ご購入者さまご本人の教室・事業での利用に限ります。再配布・転売はご遠慮ください。</footer>
+</section>
+
+</body>
+</html>
