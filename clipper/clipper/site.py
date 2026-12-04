@@ -54,6 +54,9 @@ nav.side .brand{font-weight:700;font-size:14px;padding:4px 10px 12px;color:var(-
 nav.side a{display:block;padding:8px 10px;border-radius:8px;color:var(--sub);font-size:13px}
 nav.side a:hover{background:#1b2029;color:var(--text);text-decoration:none}
 nav.side a.on{background:#1d2a38;color:var(--text);border-left:3px solid var(--accent)}
+nav.side .grp{font-size:11px;font-weight:700;color:var(--sub);padding:10px 10px 4px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.chbar{background:var(--card);border:1px solid var(--line);border-left:6px solid;border-radius:10px;padding:10px 14px;margin-bottom:16px}
+.chbar b{font-size:16px}
 body.has-side header,body.has-side main{margin-left:176px}
 @media (max-width:860px){nav.side{position:sticky;bottom:auto;width:auto;flex-direction:row;overflow-x:auto;padding:6px 10px;
 border-right:0;border-bottom:1px solid var(--line)}nav.side .brand{display:none}nav.side a{white-space:nowrap}
@@ -67,13 +70,51 @@ body.has-side header,body.has-side main{margin-left:0}}
 pre.code{background:#11141a;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font-size:12px}
 """
 
-NAV = [("tasks.html", "動いているタスク"), ("index.html", "動画一覧"), ("music.html", "曲リスト"), ("se.html", "効果音"),
-       ("_投稿/", "投稿の記録"), ("_編集手順.md", "編集手順"), ("_運用方針.md", "運用方針")]
+# Two YouTube channels share this work root. Owner 2026-12-05: keep their pages apart, so a clip of one
+# channel is never queued or uploaded to the other. Every stream belongs to exactly one channel.
+CHANNELS = {
+    "roaroa": {"label": "ろあちょき", "sub": "ろあろああ の切り抜き", "studio": "UCCZ0TndVUW5Z7jdPRSXT6pw",
+               "color": "#3ea8ff", "index": "index.html", "tasks": "tasks.html", "post": "_投稿"},
+    "majiyaba": {"label": "まじヤバ切り抜き", "sub": "まじめにヤバシティ 非公式切り抜き（@majiyaba-waiwai）",
+                 "studio": "UCtiG2pJ3q3EMftujBirxF7w", "color": "#ff9f43", "index": "majiyaba.html",
+                 "tasks": "majiyaba_tasks.html", "post": "_まじヤバ"},
+}
+
+NAV_GROUPS = [
+    ("roaroa", [("tasks.html", "動いているタスク"), ("index.html", "動画一覧"), ("_投稿/", "投稿の記録"),
+                ("_運用方針.md", "運用方針")]),
+    ("majiyaba", [("majiyaba_tasks.html", "動いているタスク"), ("majiyaba.html", "動画一覧"), ("_まじヤバ/", "投稿の記録"),
+                  ("_まじヤバ/運用方針.md", "運用方針")]),
+    (None, [("music.html", "曲リスト"), ("se.html", "効果音"), ("_編集手順.md", "編集手順")]),
+]
+
+
+def channel_of(name, pkg=None, meta=None):
+    """'roaroa' or 'majiyaba' for a stream folder (package `channel:` first, then the streamer)."""
+    ch = (pkg or {}).get("channel")
+    if ch in CHANNELS:
+        return ch
+    if "まじめにヤバシティ" in name or "まじめにヤバシティ" in str((meta or {}).get("uploader") or ""):
+        return "majiyaba"
+    return "roaroa"
 
 
 def _nav(active):
-    links = "".join(f"<a class='{'on' if href == active else ''}' href='/{_u(href)}'>{_e(label)}</a>" for href, label in NAV)
-    return f"<nav class='side'><div class='brand'>切り抜き制作</div>{links}</nav>"
+    out = []
+    for ch, items in NAV_GROUPS:
+        c = CHANNELS.get(ch)
+        head = (f"<div class='grp' style='color:{c['color']};border-color:{c['color']}'>{_e(c['label'])}</div>" if c
+                else "<div class='grp'>共通</div>")
+        out.append(head + "".join(f"<a class='{'on' if href == active else ''}' href='/{_u(href)}'>{_e(label)}</a>"
+                                  for href, label in items))
+    return f"<nav class='side'><div class='brand'>切り抜き制作</div>{''.join(out)}</nav>"
+
+
+def _chbar(ch):
+    c = CHANNELS[ch]
+    return (f"<div class='chbar' style='border-color:{c['color']}'><b style='color:{c['color']}'>{_e(c['label'])}</b>"
+            f" 専用 <span class='crumb'>{_e(c['sub'])} ／ 投稿先 Studio のチャンネルID {c['studio']}"
+            f" ／ 投稿の記録は {_e(c['post'])}</span></div>")
 
 JS = """<script>
 function cp(btn){const t=btn.parentElement.querySelector('.v').innerText;
@@ -91,12 +132,13 @@ def _u(path):
     return quote(path.replace("\\", "/"))
 
 
-def _page(title, head_html, body_html, refresh=None, active="index.html"):
+def _page(title, head_html, body_html, refresh=None, active="index.html", ch=None):
     r = f"<meta http-equiv='refresh' content='{refresh}'>" if refresh else ""
+    top = f" style='border-top:4px solid {CHANNELS[ch]['color']}'" if ch else ""
     return (f"<!doctype html><html lang='ja'><head><meta charset='utf-8'>{r}"
             f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>{_e(title)}</title>"
-            f"<style>{CSS}</style></head><body class='has-side'>{_nav(active)}<header>{head_html}</header>"
-            f"<main>{body_html}</main>{JS}</body></html>")
+            f"<style>{CSS}</style></head><body class='has-side'{top}>{_nav(active)}<header>{head_html}</header>"
+            f"<main>{_chbar(ch) if ch else ''}{body_html}</main>{JS}</body></html>")
 
 
 def _spec(wd):
@@ -269,12 +311,15 @@ def write_video_page(wd):
     src = pkg.get("source_url") or meta.get("webpage_url")
     if src:
         info += f"<span><a href='{_e(src)}' target='_blank'>元配信を開く</a></span>"
-    head = (f"<a class='crumb' href='../index.html'>← 一覧</a><h1>{_e(meta.get('title') or name)}</h1>"
+    ch = channel_of(name, pkg, meta)
+    head = (f"<a class='crumb' href='../{CHANNELS[ch]['index']}'>← {_e(CHANNELS[ch]['label'])}の一覧</a>"
+            f"<h1>{_e(meta.get('title') or name)}</h1>"
             f"<span class='crumb'>{_e(name)}</span>")
     body = (banner + f"<div class='meta'>{info}</div>"
             + (f"<div class='legend'>字幕の色：{legend}</div>" if legend else "") + review_html + "".join(sections))
     with open(os.path.join(wd, "index.html"), "w", encoding="utf-8") as fh:
-        fh.write(_page(meta.get("title") or name, head, body, refresh=5 if banner else None))
+        fh.write(_page(meta.get("title") or name, head, body, refresh=5 if banner else None,
+                       active=CHANNELS[ch]["index"], ch=ch))
     write_delivery(wd, meta, pkg, rows)
     return os.path.join(wd, "index.html")
 
@@ -343,7 +388,8 @@ def write_ready(wd):
 
 
 def write_index(root):
-    cards = []
+    """One video list per channel: index.html (ろあちょき) and majiyaba.html (まじヤバ切り抜き)."""
+    cards = {ch: [] for ch in CHANNELS}
     for n in sorted(os.listdir(root), reverse=True):
         wd = os.path.join(root, n)
         if not os.path.isdir(wd) or not os.path.exists(os.path.join(wd, "meta.json")):
@@ -358,18 +404,19 @@ def write_index(root):
                  if prog and not prog.get("result") else
                  (f"<span class='tag ok'>合格 {passed}/{len(rows)}本</span>" if rows else "<span class='tag'>未編集</span>"))
         img = f"<img src='{_u(n + '/' + cover)}'>" if cover else "<img>"
-        cards.append(
+        cards[channel_of(n, pkg, meta)].append(
             f"<a class='card vcard' href='{_u(n)}/index.html'>{img}<div class='body'>"
             f"<div class='title'>{_e(meta.get('title') or n)}</div>"
             f"<div class='row'><span class='tag'>{_e(pkg.get('streamer') or meta.get('uploader'))}</span>"
             f"<span class='tag'>{_e(meta.get('upload_date', ''))}</span>"
             f"<span class='tag'>ショート{shorts}・横型{len(rows) - shorts}</span>{state}</div>"
             f"<div class='crumb'>{_e(n)}</div></div></a>")
-    body = "<div style='display:flex;flex-direction:column;gap:12px'>" + "".join(cards) + "</div>" if cards \
-        else "<p class='empty'>まだ動画がありません。</p>"
-    head = "<h1>切り抜き制作</h1><span class='crumb'>動画ごとのフォルダ一覧</span>"
-    with open(os.path.join(root, "index.html"), "w", encoding="utf-8") as fh:
-        fh.write(_page("切り抜き制作", head, body))
+    for ch, c in CHANNELS.items():
+        body = ("<div style='display:flex;flex-direction:column;gap:12px'>" + "".join(cards[ch]) + "</div>" if cards[ch]
+                else "<p class='empty'>まだ動画がありません。</p>")
+        head = f"<h1>動画一覧 — {_e(c['label'])}</h1><span class='crumb'>{len(cards[ch])}配信</span>"
+        with open(os.path.join(root, c["index"]), "w", encoding="utf-8") as fh:
+            fh.write(_page(f"{c['label']} 動画一覧", head, body, active=c["index"], ch=ch))
     write_music(root)
     write_se(root)
     return os.path.join(root, "index.html")
@@ -421,11 +468,23 @@ def _gpu_busy():
 
 
 def write_tasks(root):
-    """One page for "what is running right now" plus where every stream is in the flow
-    (prepare → edit → qc → ready → scheduled). Rebuilt on every request by `clipper serve`."""
-    now = time.time()
+    """One page per channel for "what is running right now" plus where every stream is in the flow
+    (prepare → edit → qc → ready → scheduled): tasks.html (ろあちょき), majiyaba_tasks.html (まじヤバ切り抜き).
+    Rebuilt on every request by `clipper serve`. A page only ever lists its own channel's streams and queue."""
+    for ch in CHANNELS:
+        _write_tasks_ch(root, ch)
+    return os.path.join(root, "tasks.html")
+
+
+def _write_tasks_ch(root, ch):
+    c = CHANNELS[ch]
+    roa = ch == "roaroa"
+    post = os.path.join(root, c["post"])
     running, board = [], []
     plog = os.path.join(root, "prepare.log")
+    if not roa:   # まじヤバ の素材準備は _まじヤバ/prep*.log
+        plog = max((os.path.join(post, x) for x in ("prep.log", "prep2.log")),
+                   key=lambda q: _age(q) if _age(q) is not None else 1e18)
     pa = _age(plog)
     if pa is not None and pa < 600:
         last = ""
@@ -439,7 +498,7 @@ def write_tasks(root):
         running.append(("過去配信の準備（取得・文字起こし）", last, _ago(pa), "/prepare.log"))
     wlog = os.path.join(root, "_状況", "watch.log")
     wa = _age(wlog)
-    if wa is not None and wa < 3600:
+    if roa and wa is not None and wa < 3600:
         try:
             with open(wlog, encoding="utf-8", errors="replace") as fh:
                 wl = [ln.strip() for ln in fh.readlines()[-12:] if ln.strip() and "Deprecated" not in ln]
@@ -449,12 +508,18 @@ def write_tasks(root):
     if _gpu_busy():
         running.append(("GPU 使用中", "文字起こし・声の分離・品質チェックの聞き取りのどれかが動いています", "いま", ""))
     for note in (_lj(os.path.join(root, "_状況", "作業中.json"), {}) or {}).get("tasks", []):
+        if (note.get("channel") or "roaroa") != ch:
+            continue
         running.append((note.get("who", "作業"), note.get("what", ""), note.get("since", ""), note.get("link", "")))
-    rec = _lj(os.path.join(root, "_投稿", "投稿記録.json"), {}) or {}
-    ra = _age(os.path.join(root, "_投稿", "投稿記録.json"))
+    rec_p = os.path.join(post, "投稿記録.json" if roa else "ledger.json")
+    rec = _lj(rec_p, {}) or {}
+    if isinstance(rec, list):   # _まじヤバ/ledger.json is a plain list of uploaded videos
+        rec = {"videos": rec}
+    ra = _age(rec_p)
     if ra is not None and ra < 1800:
-        running.append(("YouTube 予約投稿（投稿担当）", f"記録済み {len(rec.get('videos') or [])}本", _ago(ra), "/_投稿/"))
-    holds = (_lj(os.path.join(root, "_投稿", "hold.json"), {}) or {}).get("hold", [])
+        running.append((f"YouTube 予約投稿（{c['label']}）", f"記録済み {len(rec.get('videos') or [])}本", _ago(ra),
+                        "/" + _u(c["post"]) + "/"))
+    holds = (_lj(os.path.join(post, "hold.json"), {}) or {}).get("hold", [])
     published = {}
     for v in rec.get("videos") or []:
         published.setdefault(v.get("stream"), []).append(v)
@@ -463,6 +528,8 @@ def write_tasks(root):
         if not os.path.isdir(wd) or n.startswith("_") or not os.path.exists(os.path.join(wd, "meta.json")):
             continue
         meta = _lj(os.path.join(wd, "meta.json"), {}) or {}
+        if channel_of(n, None, meta) != ch:
+            continue
         prog = _lj(os.path.join(wd, "progress.json"))
         pg = _age(os.path.join(wd, "progress.json"))
         if prog and not prog.get("result") and pg is not None and pg < 900:
@@ -494,21 +561,21 @@ def write_tasks(root):
                        f"<span class='crumb'>{_e(c)}</span>" + (f"<a href='{_e(d)}'>詳細</a>" if d else "") +
                        f"</div><div class='crumb'>{_e(b)}</div></div>" for a, b, c, d in running) \
         or "<p class='empty'>いま動いている処理はありません。</p>"
-    queue = _lj(os.path.join(root, "_投稿", "queue.json"), []) or []
+    queue = _lj(os.path.join(post, "queue.json"), []) or []
     done_ids = {(v.get("stream"), v.get("clip")) for v in rec.get("videos") or []}
     soon = sorted([q for q in queue if q.get("scheduled_at")], key=lambda q: q["scheduled_at"])[:20]
     q_html = "".join(f"<tr><td>{_e(q['scheduled_at'][5:16].replace('T', ' '))}</td><td>{'ショート' if q.get('format') == 'short' else '横型'}</td>"
                      f"<td>{_e(q.get('title'))}</td><td><span class='tag {'ok' if (q.get('stream'), q.get('clip')) in done_ids else ''}'>"
                      f"{'予約済み' if (q.get('stream'), q.get('clip')) in done_ids else '予定'}</span></td></tr>" for q in soon)
     hold_html = "".join(f"<div class='banner'>保留: {_e(h.get('stream_prefix'))} — {_e(h.get('reason'))}</div>" for h in holds)
-    eq = _lj(os.path.join(root, "_状況", "編集待ち.json"), {}) or {}
+    eq = (_lj(os.path.join(root, "_状況", "編集待ち.json"), {}) or {}) if roa else {}
     eq_rows = [(x, "新着", "ok") for x in eq.get("fresh", [])] + [(x, "ストック", "") for x in eq.get("stock", [])]
     eq_html = ("<h2>編集待ちリスト（新着が先、ストックはその後）</h2><table class='tbl'><tr><th>順</th><th>区分</th><th>配信日</th><th>配信</th><th>準備</th></tr>"
                + "".join(f"<tr><td>{i + 1}</td><td><span class='tag {c}'>{k}</span></td><td>{_e(x.get('date'))}</td>"
                          f"<td>{_e(x.get('title'))}</td><td>{'済' if x.get('prepared') else '準備中'}</td></tr>"
                          for i, (x, k, c) in enumerate(eq_rows[:12])) + "</table>") if eq_rows else ""
     # Fixed versions waiting to replace uploaded videos (owner 2026-11-25: swap later, track the state).
-    sw = _lj(os.path.join(root, "_投稿", "差し替え待ち.json"), {}) or {}
+    sw = (_lj(os.path.join(post, "差し替え待ち.json"), {}) or {}) if roa else {}
     sw_items = sw.get("items") or []
     tag = {"書き直し中": "", "準備済み": "ok", "差し替え済み": "ok", "不合格": "warn"}
     sw_html = ("<h2>差し替え待ち（修正版の準備。差し替えはオーナーの合図で）</h2>"
@@ -523,13 +590,13 @@ def write_tasks(root):
             + "".join(board) + "</table>"
             + (f"<h2>予約投稿の予定（早い順）</h2><table class='tbl'><tr><th>公開日時</th><th>形式</th><th>タイトル</th><th>状態</th></tr>{q_html}</table>"
                if q_html else ""))
-    head = f"<h1>動いているタスク</h1><span class='crumb'>{time.strftime('%H:%M:%S')} 時点・10秒ごとに自動更新</span>"
+    head = f"<h1>動いているタスク — {_e(c['label'])}</h1><span class='crumb'>{time.strftime('%H:%M:%S')} 時点・10秒ごとに自動更新</span>"
     css = ("<style>.tbl{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line)}"
            ".tbl td,.tbl th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}"
            ".tbl th{color:var(--sub);font-weight:600}</style>")
-    out = os.path.join(root, "tasks.html")
+    out = os.path.join(root, c["tasks"])
     with open(out, "w", encoding="utf-8") as fh:
-        fh.write(_page("動いているタスク", head, css + body, refresh=10, active="tasks.html"))
+        fh.write(_page(f"{c['label']} 動いているタスク", head, css + body, refresh=10, active=c["tasks"], ch=ch))
     return out
 
 

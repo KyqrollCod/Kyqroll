@@ -634,11 +634,11 @@ def cmd_serve(a):
         def do_GET(self):
             p = self.path.split("?")[0]
             try:
-                if p in ("/", "/tasks.html"):
+                if p in ("/", "/tasks.html", "/majiyaba_tasks.html"):
                     write_tasks(root)
                     if p == "/":
                         self.path = "/tasks.html"
-                elif p == "/index.html" and _t.time() - last["index"] > 60:
+                elif p in ("/index.html", "/majiyaba.html") and _t.time() - last["index"] > 60:
                     write_index(root)
                     last["index"] = _t.time()
             except Exception as e:  # noqa: BLE001 — a page error must never take the site down
