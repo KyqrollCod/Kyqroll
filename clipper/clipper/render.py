@@ -303,7 +303,18 @@ def render_clip(wd, clip, st, gl, out_path, words):
     bg = cfg.get("background", "#000000").lstrip("#")
     sw, sh = info["width"], info["height"]
     # 2) Layout.
-    if fmt == "long":
+    if fmt == "long" and float(clip.get("game_scale", 1.0)) < 1.0:
+        # Game shrunk (e.g. 0.8) at `game_y` over a blurred, darkened copy of itself, so the telop band
+        # below never covers the game's own text box (人生ゲーム etc. tell the story in that box).
+        gs = float(clip["game_scale"])
+        gw, gh = int(W * gs) // 2 * 2, int(H * gs) // 2 * 2
+        g.append("[cv]split=2[lb0][lg0]")
+        g.append(f"[lb0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                 f"boxblur=30:2,eq=brightness=-0.22,setsar=1[lbg]")
+        g.append(f"[lg0]scale={gw}:{gh}:force_original_aspect_ratio=decrease:flags=lanczos,setsar=1[lfg]")
+        g.append(f"[lbg][lfg]overlay=(W-w)/2:{int(clip.get('game_y', 0))}[base]")
+        g.append(_zoomed("base", W, H, zooms, "comp", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
+    elif fmt == "long":
         g.append(f"[cv]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
                  f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=0x{bg},setsar=1[base]")
         g.append(_zoomed("base", W, H, zooms, "comp", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
