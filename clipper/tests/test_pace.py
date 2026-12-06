@@ -68,6 +68,9 @@ def test_coverage_counts_captioned_speech_and_longest_quiet():
     cv = coverage(words, [[0.0, 25.0]], mp, lines, 25.0)
     assert cv["speech"] == 6.0 and abs(cv["ratio"] - 2.0 / 6.0) < 0.01, cv
     assert cv["longest_quiet"] == 14.0 and cv["quiet_over_8"] == [(6.0, 14.0)], cv
+    # A 5.8 s one-word token is an ASR artifact over game noise, not 5.8 s of talk (1127 c08l).
+    cv = coverage(words + ws((10.0, 15.8, "か")), [[0.0, 25.0]], mp, lines, 25.0)
+    assert cv["speech"] == 6.0, cv
 
 
 def test_long_hand_line_is_split_into_fitting_telops():

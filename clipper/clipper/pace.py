@@ -286,7 +286,10 @@ def coverage(words, ranges, mp, lines_out, duration):
     """{speech, captioned, ratio, longest_quiet, quiet_over_8} in output seconds.
 
     speech = output time with someone talking (word spans); captioned = the part of it with a
-    subtitle on screen; longest_quiet = the longest output stretch with no speech at all."""
+    subtitle on screen; longest_quiet = the longest output stretch with no speech at all.
+    A single ASR word longer than 2 s is an alignment artifact, not talk (1127 c08l: 「か」 5.8 s,
+    「マジ」 5.0 s over game noise); it is left out, as the segment-edge check does."""
+    words = [w for w in words if float(w["end"]) - float(w["start"]) <= 2.0]
     sp = []
     for a, b in speech_spans(words, ranges, pad=0.0, join=0.3):
         s = mp.span(a, b)
