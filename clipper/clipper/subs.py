@@ -70,8 +70,9 @@ def auto_lines(words, start, end, max_chars, gl, gap_break=0.35, max_lines=2):
     for sent in sentences:
         chunk = []
         for w in sent:
-            if chunk and not fits(text_of(chunk + [w]), max_chars, max_lines):
-                # Split at the last word boundary that is also a natural break.
+            # Split at the last word boundary that is also a natural break, again and again: the part
+            # kept after an early split can still overflow once w joins it (c05l 2026-12-07: a 24-char row).
+            while chunk and not fits(text_of(chunk + [w]), max_chars, max_lines):
                 full = text_of(chunk)
                 nat = set(_breaks(full))
                 k = len(chunk)
@@ -385,6 +386,12 @@ def _split_long_atom(w, max_chars):
     if dw(t) <= max_chars or len(t) < 4:
         return [w]
     cands = [c for c in _breaks_heuristic(t) if 2 <= c <= len(t) - 2]
+    if not cands:
+        # all-hiragana run with no script change (乾杯いただきますかーうめいやまあなんかさなんかね):
+        # a row this wide fails QC, so cut after a long vowel mark or a sentence-final particle
+        ok = [c for c in range(2, len(t) - 1) if t[c] not in NO_LINE_START and not NO_WORD_START.match(t[c])
+              and c not in _inside_kana_words(t)]
+        cands = [c for c in ok if t[c - 1] == "ー"] or [c for c in ok if t[c - 1] in "さねよわぞぜ"]
     if not cands:
         return [w]
     mid = len(t) / 2

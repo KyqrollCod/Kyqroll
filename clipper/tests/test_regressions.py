@@ -499,6 +499,17 @@ def test_quotative_tte_stays_with_the_line_before():
     assert not any(l["text"][:1] in "っんゃゅょー" for l in lines), lines
 
 
+def test_long_hiragana_run_never_overflows_a_row():
+    # 2026-12-07 c05l: BudouX gave one 30-char phrase; after an early split the rest + next word
+    # was kept without re-checking, and a 24-char row failed QC.
+    from clipper.subs import auto_lines, dw, wrap
+    t = "ねお疲れ様です乾杯いただきますかーうめいやまあなんかさなんかね"
+    ws = [{"word": c, "start": round(i * 0.4, 2), "end": round(i * 0.4 + 0.4, 2)} for i, c in enumerate(t)]
+    lines = auto_lines(ws, 0, 20, 20, {"replace": {}})
+    assert "".join(l["text"] for l in lines) == t, lines
+    assert all(dw(r) <= 20 for l in lines for r in wrap(l["text"], 20, 2)), lines
+
+
 def test_full_body_art_goes_bust_up():
     # 2026-12-07 owner: a talk thumbnail without the streamer, text over her face, was rejected.
     # Official full-body art is cut to head-and-chest; the icon crop sits on the head.
