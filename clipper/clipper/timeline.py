@@ -165,3 +165,91 @@ class Mapper:
         """Map a source interval to output, clipped to kept material."""
         os_, oe = self.to_out_clamped(s), self.to_out_clamped(e)
         return (os_, oe) if oe - os_ > 0.05 else None
+
+
+
+_TOKENIZER = []
+
+
+def _tokenizer():
+    """janome (pure Python, bundled IPADIC) or None when it is not installed."""
+    if not _TOKENIZER:
+        try:
+            from janome.tokenizer import Tokenizer
+            _TOKENIZER.append(Tokenizer())
+        except ImportError:
+            _TOKENIZER.append(None)
+    return _TOKENIZER[0]
+
+
+def _attaches(pos):
+    """POS (IPADIC) of a token that belongs to the word before it: a bunsetsu never starts with it."""
+    p = pos.split(",")
+    return p[0] in ("助詞", "助動詞") or p[1] in ("非自立", "接尾")
+
+
+def splits_word(before, after):
+    """True when a cut between `before` and `after` (spoken text) lands inside a word or bunsetsu:
+    inside one morpheme (思|って, ごめ|ん, ベ|スト), or before a particle, auxiliary or suffix
+    (食べ|たのに, 俺|の背中). Without janome only っ/ん/small-kana starts are caught."""
+    from .subs import NO_WORD_START
+    if NO_WORD_START.match(after):
+        return True
+    tk = _tokenizer()
+    if tk is None or not before or not after:
+        return False
+    at = 0
+    for t in tk.tokenize(before + after):
+        if at == len(before):
+            return _attaches(t.part_of_speech)
+        at += len(t.surface)
+        if at > len(before):
+            return True
+    return False
+
+
+def edge_problems(words, segments, gap=0.15, reach=8.0):
+    """Explicit segment edges that cut inside running speech (2026-12-06: c06l/c05l/c04l edges
+    clipped word tails; the audio and the first telop both started mid-word).
+
+    An edge is bad when the words on either side run together (gap < `gap` s), the one before ends
+    no sentence or clause, and the cut splits a word or bunsetsu (splits_word). Plain phrase joins
+    (…ですけど|ただ) pass: gap alone flagged 125 of 406 edges in the 12/7 archive, BudouX misses
+    most boundaries in unpunctuated speech, and ASR token times are too rough to place an edge
+    inside one token. Returns [(edge_time, before_text, after_text, suggestion)], suggestion being
+    the nearest boundary within `reach` s (a word ending in 。！？…、 or a pause >= 0.35 s), or None."""
+    from .subs import PUNCT_BREAK, SOFT_BREAK
+    # A token longer than 2 s is not speech: ASR stretches one syllable over gunfire or music
+    # (1127 c08l: 「た」 at 9088.58-9116.46), and an edge inside it would look like running talk.
+    ws = sorted((w for w in words if w.get("word", "").strip() and w["end"] - w["start"] <= 2.0),
+                key=lambda w: w["start"])
+    mids = [(w["start"] + w["end"]) / 2 for w in ws]
+
+    def ends_clause(w):
+        t = w["word"].strip()
+        return bool(PUNCT_BREAK.search(t) or SOFT_BREAK.search(t))
+
+    def nearest_boundary(t):
+        best = None
+        for i in range(len(ws) - 1):
+            if abs(ws[i]["end"] - t) > reach:
+                continue
+            g = ws[i + 1]["start"] - ws[i]["end"]
+            if ends_clause(ws[i]) or g >= 0.35:
+                at = round(ws[i]["end"] + min(g / 2, 0.15), 2)
+                if best is None or abs(at - t) < abs(best - t):
+                    best = at
+        return best
+
+    out = []
+    for a, b in segments:
+        for t in (float(a), float(b)):
+            i = next((k for k, m in enumerate(mids) if m >= t), None)
+            if i is None or i == 0:
+                continue
+            prev, nxt = ws[i - 1], ws[i]
+            before = "".join(w["word"].strip() for w in ws[max(0, i - 6):i])
+            after = "".join(w["word"].strip() for w in ws[i:i + 6])
+            if nxt["start"] - prev["end"] < gap and not ends_clause(prev) and splits_word(before, after):
+                out.append((t, before[-10:], after[:10], nearest_boundary(t)))
+    return out

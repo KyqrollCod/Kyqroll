@@ -268,6 +268,24 @@ def source_silences(src, start, end, noise="-45dB", min_dur=1.0):
         out.append((start + e - d, d))
     return out
 
+REST_TERMS = 16   # BGM rest windows per volume filter (ffmpeg expressions fail past ~100 terms)
+
+
+def rest_volume_chain(rests, base):
+    """Filters that fade the BGM out over each (a, b) rest window (output seconds, 0.8 s ramps).
+
+    ffmpeg's expression parser gives up on a product of ~100+ terms (reported as "Cannot allocate
+    memory", 2026-12-06 c05l with 120 rests), so the product is chained over volume filters of at most
+    REST_TERMS factors each; the gain is the same. Returns (filter lines, output label)."""
+    out = []
+    for k in range(0, len(rests), REST_TERMS):
+        f = "*".join(f"(1-clip(min((t-{a - 0.8:.3f})/0.8\\,({b + 0.8:.3f}-t)/0.8)\\,0\\,1))"
+                     for a, b in rests[k:k + REST_TERMS])
+        nxt = f"bgmR{k // REST_TERMS}"
+        out.append(f"[{base}]volume='{f}':eval=frame[{nxt}]")
+        base = nxt
+    return out, base
+
 _FILLER = re.compile(r"^(?:(?:えー+と?|えっと|えと|あー+|あ+|あの+ー*|うーん|うん+|まあ|まぁ|んー+|なんか)[、。,.\s！？!?ー〜]*)+")
 
 
@@ -682,9 +700,8 @@ def render_clip(wd, clip, st, gl, out_path, words):
             sp_labels.append(f"[bsp{k}]")
         base = "bgmX"
         if rests:
-            f = "*".join(f"(1-clip(min((t-{a - 0.8:.3f})/0.8\\,({b + 0.8:.3f}-t)/0.8)\\,0\\,1))" for a, b in rests)
-            g.append(f"[bgmX]volume='{f}':eval=frame[bgmR]")
-            base = "bgmR"
+            chain, base = rest_volume_chain(rests, base)
+            g += chain
         if sp_labels:
             g.append(f"[{base}]{''.join(sp_labels)}amix=inputs={1 + len(sp_labels)}:normalize=0:duration=first[bgmS]")
             base = "bgmS"

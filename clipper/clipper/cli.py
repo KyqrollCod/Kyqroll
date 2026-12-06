@@ -464,7 +464,8 @@ def _label_by_votes(wd, spec, src):
 
 def preflight(wd, only=None):
     """Cheap checks that would otherwise fail only after a full render: every subtitle row fits
-    the qc row limit. Returns a list of problems (empty = go)."""
+    the qc row limit, and no explicit segment edge cuts inside a word. Returns a list of problems
+    (empty = go)."""
     from .subs import dw, wrap
     st = style()
     probs = []
@@ -477,6 +478,17 @@ def preflight(wd, only=None):
             bad = [r for r in rows if dw(r) > limit]
             if bad:
                 probs.append(f"{c['id']}: 1行{limit}字超 {bad} ← 「{ln['text']}」に \\n を入れるか短く")
+    # Explicit segments must not start or end inside running speech (owner 12/6: no mid-word cuts).
+    from .render import load_words
+    from .timeline import edge_problems
+    words = None
+    for c in _clips(wd, only):
+        if not c.get("segments"):
+            continue
+        words = words if words is not None else load_words(wd)
+        for t, before, after, sug in edge_problems(words, c["segments"]):
+            probs.append(f"{c['id']}: segments の端 {t} が語の途中（…{before}|{after}…）"
+                         + (f" ← 近い文の切れ目 {sug}" if sug is not None else " ← 前後8秒に文の切れ目なし、場面を選び直す"))
     return probs
 
 
@@ -521,7 +533,7 @@ def cmd_build(a):
             return False
         probs = preflight(wd, a.only)
         if probs:
-            prog.done("align", "1行の文字数超過", ok=False)
+            prog.done("align", "書き出し前チェック不合格", ok=False)
             prog.finish(False, "書き出し前チェックで停止: " + " / ".join(probs[:3]))
             print("  STOP: 書き出し前チェック（render はしていません）" + "".join(f"\n      - {p}" for p in probs))
             return False

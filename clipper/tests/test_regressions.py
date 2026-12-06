@@ -540,6 +540,46 @@ def test_kana_words_never_split_by_budoux():
 
 
 
+def test_bgm_rests_chain_volume_filters():
+    # 120 rest windows in one volume expression made ffmpeg fail with "Cannot allocate memory"
+    # (2026-12-06 c05l). The product is split over chained volume filters of at most REST_TERMS terms.
+    from clipper.render import REST_TERMS, rest_volume_chain
+    rests = [(i * 10.0, i * 10.0 + 4.0) for i in range(40)]
+    chain, out = rest_volume_chain(rests, "bgmX")
+    assert len(chain) == -(-40 // REST_TERMS) > 1, chain
+    labels = ["bgmX"] + [f"bgmR{k}" for k in range(len(chain))]
+    for k, f in enumerate(chain):
+        assert f.startswith(f"[{labels[k]}]volume='") and f.endswith(f":eval=frame[{labels[k + 1]}]"), f
+        assert f.count("clip(min(") <= REST_TERMS
+    assert sum(f.count("clip(min(") for f in chain) == 40 and out == labels[-1]
+    assert rest_volume_chain([], "bgmX") == ([], "bgmX")
+
+
+def test_segment_edge_inside_word_stops_build():
+    # 2026-12-07: c06l started a scene at できるか|も (first telop 「も、頑張れば…」) and c04l ended one
+    # at ほんと|に. preflight stops the build and points to the nearest sentence/clause boundary.
+    from clipper.timeline import edge_problems, splits_word
+    def ws(*items):
+        return [{"start": a, "end": b, "word": w} for a, b, w in items]
+    words = ws((10.0, 10.5, "でき"), (10.5, 10.6, "る"), (10.6, 10.7, "か"), (10.7, 10.85, "も、"),
+               (10.9, 11.2, "頑張れ"), (11.2, 11.3, "ば"), (11.3, 11.6, "ごめ"), (11.6, 11.7, "ん"),
+               (12.5, 12.9, "ですけど"), (12.9, 13.2, "ただ"), (13.2, 13.5, "まあ"))
+    probs = edge_problems(words, [[10.65, 11.62]])
+    assert [p[0] for p in probs] == [10.65, 11.62], probs      # か|も and ごめ|ん
+    assert probs[0][3] == 10.88, probs                         # just after 「も、」
+    assert edge_problems(words, [[10.88, 12.95]]) == []        # after 、 / at ですけど|ただ
+    # a 28 s ASR token over gunfire (1127 c08l 9095) is not running speech
+    gun = ws((100.0, 100.3, "もう"), (100.3, 100.5, "1"), (100.5, 100.7, "た"), (100.7, 128.6, "た"),
+             (128.7, 129.0, "キユフィ"), (129.0, 129.2, "さん"))
+    assert edge_problems(gun, [[110.0, 129.3]]) == [], edge_problems(gun, [[110.0, 129.3]])
+    assert splits_word("ごめ", "んウバさん")                     # っ/ん start: caught even without janome
+    from clipper.timeline import _tokenizer
+    if _tokenizer() is not None:
+        assert splits_word("言うはずないと思", "って、パッて")
+        assert splits_word("ご飯食べ", "たのに。いや")
+        assert not splits_word("あんまりないんですけど", "ただまあ地域的に")
+        assert not splits_word("ハイジャックじゃん", "OKなになに")
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
