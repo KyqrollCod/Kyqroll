@@ -125,7 +125,8 @@ def cmd_render(a):
     pkg = (load_yaml(os.path.join(wd, "clips.yaml")) or {}).get("package") or {}
     for c in _clips(wd, a.only):
         # Per-video defaults from `package:` (stand-in art, partner name, BGM); a clip may override.
-        for key in ("avatar", "partner_name", "bgm", "avatar_speaker", "partner_speaker"):
+        for key in ("avatar", "partner_name", "bgm", "avatar_speaker", "partner_speaker", "host", "cards", "bgm_mode",
+                    "bgm_db"):
             if key in pkg and key not in c:
                 c[key] = pkg[key]
         if c.get("format", "short") == "short" and pkg.get("short_layout") and "layout_fixed" not in c:
@@ -344,8 +345,37 @@ def cmd_align(a):
         review = rep.get("_review", [])
         save_json(os.path.join(wd, "speaker_review.json"), review)
         print(f"  話者の確認候補（自信が低い行）: {len(review)}行 → 動画ページに一覧")
+    cast = (spec.get("package") or {}).get("cast")
+    if not getattr(a, "no_speakers", False) and cast:
+        # Named voices (voicebank): `package: {cast: [椎名唯華, 葛葉, ...], host: 椎名唯華}` turns the
+        # 配信者/相手 roles into names, so a collab of any size gets the right name, colour and icon.
+        from .diarize import _norm
+        from .voicebank import label_named
+        chat_p = os.path.join(wd, "chat.json")
+        chat_norm = [_norm(m.get("text", "")) for m in (load_json(chat_p) if os.path.exists(chat_p) else [])
+                     if len(_norm(m.get("text", ""))) >= 4]
+        cnt = label_named(source_path(wd), [c for c in spec.get("clips", []) if c.get("subs")], cast,
+                          host=(spec.get("package") or {}).get("host"), chat_norm=chat_norm)
+        print("  声の登録で名前を判定: " + "・".join(f"{k} {v}行" for k, v in cnt.items() if not k.startswith("_"))
+              + f"（声で決めきれず役割から補った行 {cnt.get('_unsure', 0)}）")
     save_yaml(path, spec)
     return not bad
+
+
+def cmd_voice(a):
+    from . import voicebank as vb
+    if a.action == "list":
+        for n in vb.names():
+            X = vb.exemplars(n)
+            i = vb.info(n)
+            print(f"{n}: {0 if X is None else len(X)}窓 色={i.get('color')} アイコン={i.get('icon')} 登録元={i.get('enrolled')}")
+        return
+    if a.action == "icon":
+        path = vb.fetch_icon(a.name, a.src)
+        print(f"{a.name}: アイコン {path}")
+        return
+    n = vb.enroll(a.name, a.src, a.start, a.dur, color=a.color, icon=a.icon)
+    print(f"{a.name}: {n}窓を登録")
 
 
 def _ml_available():
@@ -788,6 +818,11 @@ def main(argv=None):
     s = sub.add_parser("align"); s.add_argument("work"); s.add_argument("--only")
     s.add_argument("--no-speakers", action="store_true", help="話者の色分けをしない")
     s.set_defaults(f=lambda a: sys.exit(0 if cmd_align(a) else 1))
+    s = sub.add_parser("voice", help="声の登録（ソロ配信の一部から）・アイコン取得・一覧: voice enroll 名前 URL --start 600 --dur 600")
+    s.add_argument("action", choices=["enroll", "icon", "list"]); s.add_argument("name", nargs="?")
+    s.add_argument("src", nargs="?", help="enroll: 配信URLか音声ファイル / icon: チャンネルURL")
+    s.add_argument("--start", type=float, default=600); s.add_argument("--dur", type=float, default=600)
+    s.add_argument("--color"); s.add_argument("--icon"); s.set_defaults(f=cmd_voice)
     s = sub.add_parser("calibrate"); s.add_argument("work"); s.add_argument("--at", type=float, default=600); s.set_defaults(f=cmd_calibrate)
     s = sub.add_parser("run"); fetch_args(s); asr_args(s); s.add_argument("--pick", default="")
     s.add_argument("--formats", default="short"); s.set_defaults(f=cmd_run)

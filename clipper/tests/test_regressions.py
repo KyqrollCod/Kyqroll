@@ -127,6 +127,26 @@ def test_bgm_spot_then_back_to_base():
     assert level(11.5, 440) > 10 * level(11.5, 880)  # back to the base
 
 
+def test_bgm_gaps_mode_rests_through_talk():
+    """bgm_mode: gaps — the BGM is silent through a long run of talk and plays in the gap after it."""
+    wd = tempfile.mkdtemp()
+    _vod(os.path.join(wd, "source.mp4"), 22, audio=None)
+    a = os.path.join(wd, "base.wav")
+    _ff("-f", "lavfi", "-i", "sine=f=440:d=30", a)
+    subs = [{"start": 1 + 1.5 * k, "end": 2.2 + 1.5 * k, "text": f"せりふ{k}"} for k in range(8)]   # 1..12.7 s
+    r = render_clip(wd, {"id": "g", "format": "short", "start": 0, "end": 20, "trim_silence": False, "subs": subs,
+                         "auto_se": False, "bgm": a, "bgm_mode": "gaps", "tail_trim": False, "lead_trim": False,
+                         "game_music": "off"},
+                    style(), glossary(), os.path.join(wd, "out", "g.mp4"), [])
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", r["out"], "-ac", "1", "-ar", "8000", "-f", "f32le", "-"],
+                         capture_output=True).stdout
+    x = np.frombuffer(pcm, np.float32)
+
+    def rms(t):
+        return float(np.sqrt(np.mean(x[int(t * 8000):int(t * 8000) + 4000] ** 2)))
+    assert rms(16.5) > 8 * rms(7.0)   # talk (output ~1..12.7 s): rested; after it: the BGM is back
+
+
 def test_silent_and_no_audio_sources_render():
     wd = tempfile.mkdtemp()
     _vod(os.path.join(wd, "source.mp4"), 20, audio=None)
@@ -353,6 +373,40 @@ def test_review_findings_ranges():
     assert drop_ranges([[0.0, 30.0], [40.0, 50.0]], [[10, 20], [45, 60]]) == [[0.0, 10.0], [20.0, 30.0], [40.0, 45.0]]
     # 8. No transcript words + keep: the whole clip stays.
     assert keep_ranges({"start": 0, "end": 60, "keep": [[18, 24]]}, [], tl) == [[0.0, 60.0]]
+
+
+def test_speaker_card_for_named_partner():
+    """A named partner with a bank icon gets a card; in long format their line moves top-left beside it.
+    The host gets no card. Uses a temporary voice bank."""
+    from clipper import voicebank as vb
+    from PIL import Image
+    wd = tempfile.mkdtemp()
+    old = vb.BANK
+    vb.BANK = os.path.join(wd, "voices")
+    try:
+        os.makedirs(vb.BANK)
+        icon = os.path.join(wd, "p.png")
+        Image.new("RGB", (64, 64), (200, 30, 60)).save(icon)
+        save_yaml(os.path.join(vb.BANK, "bank.yaml"), {"相方": {"icon": icon, "color": "#E0364B"}, "主": {"icon": icon}})
+        _vod(os.path.join(wd, "source.mp4"), 12)
+        subs = [{"start": 1.0, "end": 3.0, "text": "主のせりふ", "speaker": "主"},
+                {"start": 4.0, "end": 6.0, "text": "相方のせりふ", "speaker": "相方"}]
+        for fmt in ("long", "short"):
+            out = os.path.join(wd, "out", f"{fmt}.mp4")
+            render_clip(wd, {"id": fmt, "format": fmt, "start": 0, "end": 10, "trim_silence": False, "host": "主",
+                             "tail_trim": False, "lead_trim": False, "subs": subs},
+                        style(), glossary(), out, [])
+            ass = open(os.path.splitext(out)[0] + ".ass", encoding="utf-8-sig").read()
+            partner = [l for l in ass.splitlines() if "相方のせりふ" in l]
+            host = [l for l in ass.splitlines() if "主のせりふ" in l]
+            assert partner and host
+            assert all("\\an7" in l for l in partner) == (fmt == "long")
+            assert not any("\\an7" in l for l in host)
+            assert "4B36E0" in "".join(partner)   # the partner's bank colour (ASS is BGR)
+        from clipper.render import card_speakers
+        assert list(card_speakers({"host": "主", "subs": subs})) == ["相方"]
+    finally:
+        vb.BANK = old
 
 
 if __name__ == "__main__":

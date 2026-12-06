@@ -355,6 +355,13 @@ def _event(layer, start, end, style, text):
     return f"Dialogue: {layer},{_ts(start)},{_ts(end)},{style},,0,0,0,,{text}\n"
 
 
+def _bank_color(name):
+    if not name:
+        return None
+    from .voicebank import info
+    return info(name).get("color")
+
+
 def build_ass(fmt, st, clip, lines_out, duration, layout):
     """lines_out: [{start, end, text, speaker, emph}] in OUTPUT time."""
     cfg = st[fmt]
@@ -417,6 +424,9 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
         lb = cfg["label"]
         doc.append(_event(5, 0, duration, "Label", f"{{\\pos({lb['x']},{lb['y']})}}{_esc(clip['label'])}"))
 
+    from .render import card_slot, card_speakers
+    carded = card_speakers(clip) if (cfg.get("card") or {}).get("enabled", True) else {}
+    cx0, cy0, csz = card_slot(cfg, fmt)
     bottom = sc["bottom_y"]
     if layout in ("avatar", "stack"):
         bottom = (clip.get("_av") or cfg.get("avatar") or {}).get("subs_bottom_y", bottom)
@@ -424,7 +434,8 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
     for ln in lines_out:
         rows = wrap(ln["text"], sc["max_chars_per_line"], sc["max_lines"])
         body = "\\N".join(_esc(r) for r in rows)
-        fill = cfg["speakers"].get(ln.get("speaker") or "default", cfg["speakers"].get("default"))
+        fill = (cfg["speakers"].get(ln.get("speaker") or "default") or _bank_color(ln.get("speaker"))
+                or cfg["speakers"].get("default"))
         tone = ln.get("tone")
         scale = sc["emph_scale"] if ln.get("emph") else 100
         if tone == "shout":
@@ -454,6 +465,9 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
         elif tone == "whisper":
             pop = f"\\fscx{scale}\\fscy{scale}\\alpha&H50&\\fad(120,0)"
         pos = f"\\an2\\pos({x},{bottom})"
+        if fmt == "long" and ln.get("speaker") in carded:
+            # a carded partner's line sits beside their icon at the top-left (biiino / V好き style)
+            pos = f"\\an7\\pos({cx0 + csz + 24},{cy0 + int(csz * 0.12)})"
         doc.append(_event(1, ln["start"], ln["end"], "SubOuter", f"{{{pos}{pop}}}{body}"))
         doc.append(_event(2, ln["start"], ln["end"], "SubInner",
                           f"{{{pos}{pop}\\1c{ass_color(fill)}}}{body}"))
