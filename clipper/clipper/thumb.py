@@ -369,7 +369,7 @@ def _sticker(img, art_path, dz, right=True, height=None, bottom=0.10, inset=0.80
 def _is_full_body(art):
     """Official standing art (宣材・立ち絵) is a tall full-body cut-out; avatar stickers are not."""
     bb = art.split()[3].getbbox() or (0, 0, art.width, art.height)
-    return (bb[3] - bb[1]) > 1.6 * (bb[2] - bb[0]), bb
+    return (bb[3] - bb[1]) > 1.3 * (bb[2] - bb[0]), bb
 
 
 def _bust(art, keep=0.42):
@@ -377,7 +377,25 @@ def _bust(art, keep=0.42):
     full, bb = _is_full_body(art)
     if not full:
         return art
-    return art.crop((bb[0], bb[1], bb[2], bb[1] + int((bb[3] - bb[1]) * keep)))
+    h = int((bb[3] - bb[1]) * keep)
+    x0, x1 = bb[0], bb[2]
+    if x1 - x0 > 0.9 * h:
+        # a wide pose (raised arm, open coat) would reach into the text: keep a window on the face,
+        # fading the cut sides so no straight white rim shows
+        fx = (_face_box(art)[0] + _face_box(art)[2]) / 2
+        half = int(0.45 * h)
+        x0 = int(min(max(bb[0], fx - half), bb[2] - 2 * half))
+        x1 = x0 + 2 * half
+    out = art.crop((x0, bb[1], x1, bb[1] + h))
+    fade = max(1, int(out.width * 0.08))
+    a = out.split()[3]
+    for side, cut in ((0, x0 > bb[0]), (1, x1 < bb[2])):
+        if cut:
+            g = Image.linear_gradient("L").rotate(90 if side == 0 else -90, expand=True).resize((fade, out.height))
+            box = (0, 0, fade, out.height) if side == 0 else (out.width - fade, 0, out.width, out.height)
+            a.paste(Image.composite(a.crop(box), Image.new("L", (fade, out.height), 0), g), box[:2])
+    out.putalpha(a)
+    return out
 
 
 def _face_box(art):
