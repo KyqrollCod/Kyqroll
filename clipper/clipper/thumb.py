@@ -35,6 +35,23 @@ def _runs(text):
     return out
 
 
+def _trim_bars(img, thr=14, keep=0.6):
+    """Cut black letterbox / pillarbox bars (a stream layout with a black strip above the game)."""
+    m = img.convert("L").point(lambda v: 255 if v > thr else 0)
+    rows = [y for y in range(m.height) if m.crop((0, y, m.width, y + 1)).getbbox()]
+    if not rows:
+        return img
+    y0, y1 = rows[0], rows[-1] + 1
+    # require a solid bar: the whole row is near-black, not just a dark scene
+    bb = m.getbbox() or (0, 0, img.width, img.height)
+    x0, x1 = bb[0], bb[2]
+    if (x1 - x0) < img.width * keep or (y1 - y0) < img.height * keep:
+        return img
+    if (x0, y0, x1, y1) == (0, 0, img.width, img.height):
+        return img
+    return img.crop((x0, y0, x1, y1))
+
+
 def lift_dark(img, target=105.0, max_gain=2.2):
     """Night levels and horror games give near-black frames that vanish in a feed. When the mean
     luminance is low, brighten toward `target` (gamma-like, so highlights do not clip first)."""
@@ -50,7 +67,7 @@ def lift_dark(img, target=105.0, max_gain=2.2):
     return img.point(lut * 3)
 
 
-STYLES = ("caption", "quotes", "face", "comment", "drama", "bubbles")
+STYLES = ("caption", "quotes", "face", "comment", "drama", "bubbles", "talk")
 AUTO_STYLES = ("caption", "quotes", "face", "comment")   # drama (heavy mincho) only when asked: serious / horror
 # Owner 2026-11-23: modelled on popular JP clip channels — text is the hero (heavy gothic, thick black
 # outline + thin outer edge, gradient key words), stacked quotes with speaker icons, a big cut-out face.
@@ -58,6 +75,11 @@ AUTO_STYLES = ("caption", "quotes", "face", "comment")   # drama (heavy mincho) 
 # bubbles (2026-12-05, from the top まじめにヤバシティ clip thumbnails): white speech bubbles with lines
 # said in the clip across the top, a small context line + a huge payoff line at the bottom, the member's
 # name as the key word in their official colour (palette = member). No character art (guideline).
+# talk (2026-12-06, from @biiino_ch / @kirinuki_001 / @Vsukinoippanjin): the actual line said is the
+# hero. Top: a small situation line on a plate (「途中から」「叶の後に」). Middle: the conversation as
+# speaker-icon rows. Bottom: the punchline line, huge, in the key colour. The streamer's art big on
+# the right, same place every time. The frame is zoomed in (thumbnail_focus) so stream overlays such
+# as the chat box fall outside. thumbnail_text = "situation\npunchline" (one line → punchline only).
 
 
 def _h(s):
@@ -87,7 +109,7 @@ def design(st, seed="", font=None, palette=None, style=None):
 
 
 def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=None, focus=None, seed="",
-                   font=None, palette=None, quotes=None, partner=None, tag=None):
+                   font=None, palette=None, quotes=None, partner=None, tag=None, host=None):
     """style: caption / quotes / face / comment / drama (unset → rotates per stream + clip number).
     quotes: [{"text", "speaker"}] lines said in the clip (for quotes / comment)."""
     style = style if style in STYLES else AUTO_STYLES[_pick("style", seed, len(AUTO_STYLES))]
@@ -96,13 +118,25 @@ def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=
     if style in ("quotes", "comment", "bubbles") and not quotes:
         style = "caption"
     dz = design(st, seed, font, palette, style)
+    _ICON_FONT["host"] = host
     W, H = st["thumbnail"]["size"]
     from PIL import ImageEnhance
-    img = _cover(lift_dark(grab_frame(src, t)), W, H)
+    fr = lift_dark(_trim_bars(grab_frame(src, t)))
+    if style == "talk" or focus:
+        fx, fy = focus or (0.40, 0.45)                 # zoom in: overlays at the frame edges fall away
+        z = 1.25
+        cw, ch = int(fr.width / z), int(fr.height / z)
+        x0 = int(min(max(0, fr.width * fx - cw / 2), fr.width - cw))
+        y0 = int(min(max(0, fr.height * fy - ch / 2), fr.height - ch))
+        fr = fr.crop((x0, y0, x0 + cw, y0 + ch))
+    img = _cover(fr, W, H)
     img = ImageEnhance.Color(img).enhance(1.25)
     img = ImageEnhance.Contrast(img).enhance(1.08).convert("RGBA")
     lines = _lines(text, 3 if style == "face" else 2, split_at=5 if style == "face" else 9)
-    if style == "bubbles":
+    if style == "talk":
+        _talk(img, [x for x in str(text).replace("\\n", "\n").split("\n") if x.strip()], quotes or [], dz,
+              avatar, partner)
+    elif style == "bubbles":
         _shade(img, "bottom")
         _caption2(img, lines, dz)
         _bubbles(img, quotes[:3], dz)
@@ -329,9 +363,16 @@ def _sticker(img, art_path, dz, right=True, height=None, bottom=0.10, inset=0.80
     img.alpha_composite(art, (x, y))
 
 
-def _icon(kind, avatar, label, accent, size):
-    """Square speaker icon: the streamer's face from her art, or a coloured tile with an initial."""
-    if kind == "配信者" and avatar and os.path.exists(avatar):
+def _icon(kind, avatar, label, accent, size, image=None):
+    """Square speaker icon: `image` (a face cut from the stream, per quote), else the streamer's face
+    from her art, else a coloured tile with an initial: the label, the host's name (package
+    `streamer`, so a solo stream without art gets 「春」 rather than 「？」), or the speaker's own name."""
+    if image and os.path.exists(image):
+        art = Image.open(image).convert("RGBA")
+        w, h = art.size
+        m = min(w, h)
+        ic = art.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m)).resize((size, size), Image.LANCZOS)
+    elif kind == "配信者" and avatar and os.path.exists(avatar):
         art = Image.open(avatar).convert("RGBA")
         w, h = art.size
         ic = art.crop((int(w * .15), int(h * .10), int(w * .80), int(h * .75))).resize((size, size), Image.LANCZOS)
@@ -339,9 +380,11 @@ def _icon(kind, avatar, label, accent, size):
         bg.alpha_composite(ic)
         ic = bg
     else:
-        ic = Image.new("RGBA", (size, size), "#FF8A1F" if kind == "相手" else "#8A8F98")
+        ic = Image.new("RGBA", (size, size), "#FF8A1F" if kind == "相手" else (accent if kind == "配信者" else "#8A8F98"))
         d = ImageDraw.Draw(ic)
-        ch = (label or "？")[:1]
+        name = label or (_ICON_FONT.get("host") if kind == "配信者" else
+                         (kind if kind not in ("相手", "読み上げ", "リスナー") else ""))
+        ch = (name or "？")[:1]
         f = ImageFont.truetype(_ICON_FONT["path"], int(size * 0.62)) if _ICON_FONT["path"] else None
         if f:
             d.text((size / 2, size / 2), ch, font=f, fill="#FFFFFF", anchor="mm")
@@ -351,7 +394,7 @@ def _icon(kind, avatar, label, accent, size):
     return frame
 
 
-_ICON_FONT = {"path": None}
+_ICON_FONT = {"path": None, "host": None}
 
 
 def _quotes(img, quotes, dz, avatar, partner, bottom):
@@ -378,6 +421,64 @@ def _quotes(img, quotes, dz, avatar, partner, bottom):
         img.alpha_composite(ic, (28, int(y + k * lh)))
         ly, pad = _text_layer(txt, f, size, {**dz, "key": fills[k % 2]}, fill=fills[k % 2])
         img.alpha_composite(ly, (28 + ic.width + 14 - pad, int(y + k * lh - pad - size * 0.05)))
+
+
+def _talk(img, lines, quotes, dz, avatar, partner):
+    """talk style: situation plate (top-left), speaker-icon conversation rows, huge punchline (bottom),
+    the streamer's art big on the right."""
+    from PIL import ImageFilter
+    _ICON_FONT["path"] = dz["font"]
+    W, H = img.size
+    has_art = bool(avatar and os.path.exists(avatar))
+    # smooth left-to-right darkening that fades to nothing (no seam where it ends)
+    gw = int(W * 0.78)
+    m = Image.linear_gradient("L").rotate(90, expand=True).resize((gw, H)).point(lambda v: int(((255 - v) / 255) ** 1.4 * 150))
+    img.alpha_composite(Image.merge("RGBA", (*[Image.new("L", m.size, 0)] * 3, m)), (0, 0))
+    _shade(img, "bottom")
+    if has_art:
+        _sticker(img, avatar, dz, right=True, height=H * 0.98, bottom=0.08, inset=0.62)
+    text_w = int(W * (0.70 if has_art else 0.94))
+    ctx, punch = (lines[0], lines[-1]) if len(lines) >= 2 else (None, (lines or [""])[0])
+    if "『" not in punch:
+        punch = "『" + punch + "』"
+    # punchline: as big as fits (one line, or two if it is long)
+    pl = [punch] if len(punch) <= 12 else ["『" + x.replace("『", "").replace("』", "") + "』"
+                                            for x in _lines(punch.replace("『", "").replace("』", ""), 2, 9)]
+    f, size = _fit(dz, pl, text_w - 20, int(H * 0.40), 230)
+    _block(img, pl, f, size, dz, 26, H - 24, anchor="ld")
+    top_of_punch = H - 24 - int(size * 1.08 * len(pl))
+    # situation plate, top-left (leave the tag corner free)
+    y = 82
+    if ctx:
+        cs = 54
+        cf = _font(dz, cs)
+        while cs > 32 and _w(cf, ctx) > text_w - 60:
+            cs -= 2
+            cf = _font(dz, cs)
+        d = ImageDraw.Draw(img)
+        tw = int(_w(cf, ctx))
+        d.rounded_rectangle([22, y, 22 + tw + 40, y + int(cs * 1.45)], radius=12, fill="#FFFFFF")
+        d.text((42, y + int(cs * 1.45) // 2), ctx.replace("『", "").replace("』", ""), font=cf, fill="#111111",
+               anchor="lm")
+        y += int(cs * 1.45) + 18
+    # conversation rows between the plate and the punchline
+    rows = [(str(q.get("text", "")).strip(), q.get("speaker") or "配信者", q.get("icon")) for q in quotes
+            if str(q.get("text", "")).strip()][:2]
+    if rows:
+        room = top_of_punch - 10 - y
+        qs = 64
+        qf = _font(dz, qs)
+        while qs > 36 and (max(_w(qf, r[0]) for r in rows) > text_w - qs * 1.3 - 40 or qs * 1.3 * len(rows) > room):
+            qs -= 4
+            qf = _font(dz, qs)
+        lh = int(qs * 1.3)
+        y0 = top_of_punch - 10 - lh * len(rows) if room > lh * len(rows) else y
+        for k, (txt, spk, icon) in enumerate(rows):
+            ic = _icon(spk, avatar, partner if spk == "相手" else ("リスナー" if spk == "読み上げ" else ""),
+                       dz["accent"], int(qs * 0.95), image=icon)
+            img.alpha_composite(ic, (26, int(y0 + k * lh)))
+            ly, pad = _text_layer(txt, qf, qs, {**dz, "outer": None}, fill="#FFFFFF")
+            img.alpha_composite(ly, (26 + ic.width + 12 - pad, int(y0 + k * lh - pad - qs * 0.08)))
 
 
 def _caption2(img, lines, dz):
