@@ -476,6 +476,20 @@ def test_segment_head_drops_word_tail():
     assert lines and not any(l["text"][:1] in "っんゃゅょー" for l in lines), lines
     assert "最近の話なんやけど" in "".join(l["text"] for l in lines), lines
 
+def test_pause_inside_kanji_word_never_cuts():
+    # 2026-12-06 月赴ゐぶき c06l: Whisper put 0.45 s inside 地元 and 2.3 s inside 阪神; the subtitles
+    # read 「…なんとなく地」「元愛っちゅうやつですか阪」「神なんか優勝したん?」.
+    from clipper.subs import auto_lines
+    ws = [{"word": "なんとなく", "start": 0.0, "end": 0.6}, {"word": "地", "start": 0.6, "end": 1.6},
+          {"word": "元愛っちゅうやつですか", "start": 2.05, "end": 3.0}, {"word": "阪", "start": 3.0, "end": 3.9},
+          {"word": "神なんか優勝したん?", "start": 6.2, "end": 7.4}]
+    lines = auto_lines(ws, 0, 8, 20, {"replace": {}})
+    texts = [l["text"] for l in lines]
+    joined = "|".join(texts)
+    assert "地|元" not in joined and "阪|神" not in joined, texts
+    assert not any(t.endswith(("地", "阪")) for t in texts), texts
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

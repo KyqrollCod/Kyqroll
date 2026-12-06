@@ -323,7 +323,7 @@ def phrase_atoms(ws, pause=0.3):
         t = w["word"]
         n = max(1, len(t))
         a, b = float(w["start"]), float(w["end"])
-        if cur and a - cur[-1][2] > pause and not NO_WORD_START.match(t.strip()):
+        if cur and a - cur[-1][2] > pause and t.strip() and _pause_may_cut(cur[-1][0], t.strip()[0]):
             runs.append(cur)
             cur = []
         for i, c in enumerate(t):
@@ -344,6 +344,22 @@ def phrase_atoms(ws, pause=0.3):
             seg = chars[pos:]
             out.append({"word": "".join(c for c, _, _ in seg), "start": round(seg[0][1], 3), "end": round(seg[-1][2], 3)})
     return out
+
+
+def _pause_may_cut(prev, cur):
+    """A pause between two tokens may end a phrase only where a word can end: after punctuation,
+    hiragana → kanji/katakana/latin, or a kanji↔katakana change. Whisper puts long pauses inside
+    words (地⏸元愛 0.45 s, 阪⏸神 2.3 s on 2026-12-06 月赴ゐぶき), and a kanji pair or a kana run
+    must stay whole; っ/ん/ゃ… never start a word at all."""
+    if NO_WORD_START.match(cur):
+        return False
+    if prev in PUNCT_END or prev.isspace():
+        return True
+    if HIRA.match(prev) and not HIRA.match(cur):
+        return True
+    if (KANJI.match(prev) and KATA.match(cur)) or (KATA.match(prev) and KANJI.match(cur)):
+        return True
+    return bool(re.match(r"[A-Za-z0-9]", prev)) != bool(re.match(r"[A-Za-z0-9]", cur))
 
 
 def _split_long_atom(w, max_chars):

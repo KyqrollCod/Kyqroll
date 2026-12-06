@@ -182,7 +182,8 @@ def cmd_render(a):
                                             font=c.get("thumbnail_font"), palette=c.get("thumbnail_palette"),
                                             quotes=c.get("thumbnail_quotes") or thumb_quotes(c),
                                             partner=c.get("partner_name") or pkg.get("partner_name"),
-                                            tag=pkg.get("thumb_tag"), host=pkg.get("streamer") or pkg.get("host"))
+                                            tag=pkg.get("thumb_tag"), host=pkg.get("streamer") or pkg.get("host"),
+                                            zoom=c.get("thumbnail_zoom"))
         reports.append(r)
         print(f"  {r['id']}: {r['duration']}s ({r['segments']} segments, -{r['removed_sec']}s) -> {out}")
     _merge_json(os.path.join(out_dir, "render.json"), reports, lambda r: r["id"])
