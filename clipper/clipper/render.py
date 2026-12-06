@@ -103,7 +103,12 @@ def build_clip_lines(clip, words, gl, st, fmt):
     if clip.get("subs") is not None:
         return clip["subs"]
     sc = st[fmt]["subs"]
-    return auto_lines(words, float(clip["start"]), float(clip["end"]), sc["max_chars_per_line"], gl)
+    # Per segment: a line built across a cut would carry words from the part that was removed.
+    spans = clip.get("segments") or [[clip["start"], clip["end"]]]
+    out = []
+    for a, b in spans:
+        out += auto_lines(words, float(a), float(b), sc["max_chars_per_line"], gl)
+    return out
 
 
 def auto_se(clip, lines, zooms, mp, st, fmt="short", taken=()):

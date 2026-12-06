@@ -418,6 +418,17 @@ def test_solo_stream_unifies_speakers():
     assert [ln["speaker"] for ln in spec["clips"][0]["subs"]] == ["配信者", "読み上げ", "相手", "配信者"]
 
 
+def test_auto_subs_never_cross_a_cut():
+    # 2026-12-06: a long cut mid-sentence showed words from the removed part (subtitle_sync 87%).
+    from clipper.render import build_clip_lines
+    words = [{"start": i * 0.5, "end": i * 0.5 + 0.45, "word": ch} for i, ch in enumerate("あいうえおかきくけこさしすせそたちつてと")]
+    clip = {"start": 0.0, "end": 10.0, "segments": [[0.0, 2.0], [6.0, 8.0]]}
+    lines = build_clip_lines(clip, words, {"replace": {}}, {"long": {"subs": {"max_chars_per_line": 20}}}, "long")
+    text = "".join(ln["text"] for ln in lines)
+    assert text == "あいうえ" + "すせそた", text
+    assert all(0.0 <= ln["start"] < 2.0 or 6.0 <= ln["start"] < 8.0 for ln in lines), lines
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
