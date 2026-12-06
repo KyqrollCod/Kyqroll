@@ -5,7 +5,11 @@ collab of three women, or two men, was guessed. Here each liver's voice is enrol
 stretch of a solo stream, and every line is matched against the voices of the clip's cast.
 
   voices/bank.yaml      name -> {color, icon, enrolled: [source notes]}
-  voices/<name>.npy     exemplar embeddings (wespeaker windows of that voice, L2-normalized)
+  voices/<name>.npy     exemplar embeddings (CAM++ windows of that voice, L2-normalized)
+
+Model: 3D-Speaker CAM++ (zh/en, 200k speakers). The diarization model (wespeaker resnet34) does not
+tell livers apart across streams: held-out test 2026-12-06, 3 livers, a different stream each:
+resnet34 45-54% per window; CAM++ 97% per 1.5 s window, 100% by 5-window vote.
 
 Scoring: mean of the top-K cosine similarities to a voice's exemplars (a nearest-neighbour vote is
 steadier than one centroid when a liver has a calm voice and a screaming voice).
@@ -22,10 +26,26 @@ import numpy as np
 from .common import ROOT, load_yaml, need, save_yaml
 
 BANK = os.path.join(ROOT, "voices")
+MODEL = os.path.join(ROOT, "models", "3dspeaker_campplus_zh_en_advanced.onnx")
+MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
+             "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
+DIM = 192
+WIN, HOP = 1.5, 0.75
 TOPK = 12
 MAX_EX = 1200          # exemplars kept per voice (oldest dropped first)
-THRESHOLD = 0.42       # best score below this: nobody in the cast (game voice, BGM, a guest)
-MARGIN = 0.03          # best - second below this: too close to call by voice alone
+THRESHOLD = 0.40       # best score below this: nobody in the cast (game voice, BGM, a guest)
+MARGIN = 0.04          # best - second below this: too close to call (held-out: precision 100%, 92% kept)
+
+
+def _extractor():
+    import sherpa_onnx
+    if not os.path.exists(MODEL):
+        import urllib.request
+        os.makedirs(os.path.dirname(MODEL), exist_ok=True)
+        urllib.request.urlretrieve(MODEL_URL, MODEL + ".part")
+        os.replace(MODEL + ".part", MODEL)
+    return sherpa_onnx.SpeakerEmbeddingExtractor(
+        sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=MODEL, num_threads=4, provider="cpu"))
 
 
 def _bank():
@@ -43,7 +63,8 @@ def names():
 
 def exemplars(name):
     p = os.path.join(BANK, f"{name}.npy")
-    return np.load(p) if os.path.exists(p) else None
+    X = np.load(p) if os.path.exists(p) else None
+    return X if X is not None and X.ndim == 2 and X.shape[1] == DIM else None   # other model: re-enroll
 
 
 def fetch_audio(url, start, dur, out_dir=None):
@@ -60,9 +81,9 @@ def fetch_audio(url, start, dur, out_dir=None):
 
 
 def windows(src, start=0.0, dur=None):
-    """(times, embeddings) of 1.2 s speech windows of `src` (VAD inside)."""
+    """(times, embeddings) of 1.5 s speech windows of `src` (VAD inside)."""
     from faster_whisper.vad import VadOptions, get_speech_timestamps
-    from .diarize import HOP, SR, WIN, _embed, _extractor, _pcm
+    from .diarize import SR, _embed, _pcm
     from .common import media_info
     dur = dur or (media_info(src)["duration"] - start)
     ex = _extractor()
@@ -80,7 +101,7 @@ def windows(src, start=0.0, dur=None):
                     T.append(s0 + w0)
                     E.append(_embed(ex, x))
         s0 += d
-    return np.array(T), (np.stack(E) if E else np.zeros((0, 256), np.float32))
+    return np.array(T), (np.stack(E) if E else np.zeros((0, DIM), np.float32))
 
 
 def main_voice(E, k=3):
@@ -152,7 +173,7 @@ def label_named(src, clips, cast, host=None, chat_norm=None):
     middle 0.6 s when shorter) is matched against the cast. Unsure lines keep whatever the role
     labelling gave them, mapped to names when that is unambiguous (配信者 → host; 相手 → the only
     other cast member). Returns {name: lines} plus "_unsure"."""
-    from .diarize import SR, _embed, _extractor, _pcm, is_chat_line
+    from .diarize import SR, _embed, _pcm, is_chat_line
     from .subs import is_note
     m = Matcher(cast)
     ex = _extractor()

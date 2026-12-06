@@ -345,6 +345,8 @@ def cmd_align(a):
         review = rep.get("_review", [])
         save_json(os.path.join(wd, "speaker_review.json"), review)
         print(f"  話者の確認候補（自信が低い行）: {len(review)}行 → 動画ページに一覧")
+    if (spec.get("package") or {}).get("solo"):
+        print(f"  ソロ配信: {unify_solo(spec)}行を配信者に統一")
     cast = (spec.get("package") or {}).get("cast")
     if not getattr(a, "no_speakers", False) and cast:
         # Named voices (voicebank): `package: {cast: [椎名唯華, 葛葉, ...], host: 椎名唯華}` turns the
@@ -360,6 +362,18 @@ def cmd_align(a):
               + f"（声で決めきれず役割から補った行 {cnt.get('_unsure', 0)}）")
     save_yaml(path, spec)
     return not bad
+
+
+def unify_solo(spec):
+    """Solo stream: every voice is the streamer (character voices and pitch changes are not a second
+    person). Chat read-outs keep their colour; hand-set "@名前:" lines (_forced) are kept."""
+    n = 0
+    for c in spec.get("clips", []):
+        for ln in c.get("subs") or []:
+            if ln.get("speaker") not in (None, "配信者", "読み上げ") and not ln.get("_forced"):
+                ln["speaker"] = "配信者"
+                n += 1
+    return n
 
 
 def cmd_voice(a):

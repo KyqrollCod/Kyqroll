@@ -409,8 +409,18 @@ def test_speaker_card_for_named_partner():
         vb.BANK = old
 
 
+def test_solo_stream_unifies_speakers():
+    from clipper.cli import unify_solo
+    spec = {"package": {"solo": True}, "clips": [{"subs": [
+        {"text": "a", "speaker": "相手"}, {"text": "b", "speaker": "読み上げ"},
+        {"text": "c", "speaker": "相手", "_forced": True}, {"text": "d", "speaker": "配信者"}]}]}
+    assert unify_solo(spec) == 1
+    assert [ln["speaker"] for ln in spec["clips"][0]["subs"]] == ["配信者", "読み上げ", "相手", "配信者"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn()
             print("OK", name)
+
