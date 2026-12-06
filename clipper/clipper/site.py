@@ -16,11 +16,13 @@ from urllib.parse import quote
 from .common import load_json, load_yaml, media_info, style
 
 CSS = """
-:root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--text:#e9edf3;--sub:#9aa3b2;--accent:#3ea8ff;--ok:#5ad17a;--ng:#ff5a5a;--warn:#ffc04d}
+:root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--text:#e9edf3;--sub:#9aa3b2;--accent:#3ea8ff;--ok:#5ad17a;--ng:#ff5a5a;--warn:#ffc04d;
+--hdr:rgba(15,17,21,.92);--side:#12151b;--hover:#1b2029;--on:#1d2a38;--field:#11141a;--btn:#232836;--bnbg:#1d2a38;--bnline:#2d4a66;
+--band:linear-gradient(90deg,#1d6fd1,#3ea8ff);--bandtext:#fff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);
 font-family:"Yu Gothic UI","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;font-size:14px;line-height:1.6}
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-header{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.92);backdrop-filter:blur(6px);
+header{position:sticky;top:0;z-index:5;background:var(--hdr);backdrop-filter:blur(6px);
 border-bottom:1px solid var(--line);padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 header h1{font-size:17px;margin:0;font-weight:700}.crumb{color:var(--sub);font-size:13px}
 main{padding:20px;max-width:1280px;margin:0 auto}
@@ -29,7 +31,7 @@ main{padding:20px;max-width:1280px;margin:0 auto}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin-bottom:18px}
 .legend span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);
 padding:3px 10px;border-radius:999px}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
-.banner{background:#1d2a38;border:1px solid #2d4a66;border-radius:10px;padding:10px 14px;margin-bottom:16px}
+.banner{background:var(--bnbg);border:1px solid var(--bnline);border-radius:10px;padding:10px 14px;margin-bottom:16px}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .grid.long{grid-template-columns:repeat(auto-fill,minmax(520px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
@@ -40,40 +42,161 @@ padding:3px 10px;border-radius:999px}.legend i{width:10px;height:10px;border-rad
 .tag{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--sub)}
 .ok{color:var(--ok);border-color:#2f6b40}.ng{color:var(--ng);border-color:#7a2f2f}.warn{color:var(--warn);border-color:#7a5f22}
 .title{font-weight:700;font-size:15px}
-.field{background:#11141a;border:1px solid var(--line);border-radius:8px;padding:8px 10px;position:relative;white-space:pre-wrap;word-break:break-all}
+.field{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;position:relative;white-space:pre-wrap;word-break:break-all}
 .field small{display:block;color:var(--sub);font-size:11px;margin-bottom:2px}
-.copy{position:absolute;top:6px;right:6px;font-size:11px;background:#232836;color:var(--text);border:1px solid var(--line);
+.copy{position:absolute;top:6px;right:6px;font-size:11px;background:var(--btn);color:var(--text);border:1px solid var(--line);
 border-radius:6px;padding:2px 8px;cursor:pointer}.copy:hover{border-color:var(--accent)}
 .links{font-size:12px;display:flex;gap:12px;flex-wrap:wrap}
 h2{font-size:15px;margin:26px 0 10px;color:var(--sub);font-weight:600}
-.vcard{display:flex;gap:14px;padding:12px;align-items:center}.vcard img{width:220px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#000}
+.vcard{display:flex;flex-direction:row;gap:14px;padding:12px;align-items:center}.vcard img{width:220px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#000}
 .empty{color:var(--sub)}
-nav.side{position:fixed;left:0;top:0;bottom:0;width:176px;background:#12151b;border-right:1px solid var(--line);
+nav.side{position:fixed;left:0;top:0;bottom:0;width:196px;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);
 padding:16px 10px;display:flex;flex-direction:column;gap:4px;z-index:6}
 nav.side .brand{font-weight:700;font-size:14px;padding:4px 10px 12px;color:var(--text)}
 nav.side a{display:block;padding:8px 10px;border-radius:8px;color:var(--sub);font-size:13px}
-nav.side a:hover{background:#1b2029;color:var(--text);text-decoration:none}
-nav.side a.on{background:#1d2a38;color:var(--text);border-left:3px solid var(--accent)}
-body.has-side header,body.has-side main{margin-left:176px}
+nav.side a:hover{background:var(--hover);color:var(--text);text-decoration:none}
+nav.side a.on{background:var(--on);color:var(--text);border-left:3px solid var(--accent)}
+nav.side .grp{font-size:11px;font-weight:700;color:var(--sub);padding:10px 10px 4px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.chbar{background:var(--card);border:1px solid var(--line);border-left:6px solid;border-radius:10px;padding:10px 14px;margin-bottom:16px}
+.chbar b{font-size:16px}
+body.has-side header,body.has-side main{margin-left:196px}
 @media (max-width:860px){nav.side{position:sticky;bottom:auto;width:auto;flex-direction:row;overflow-x:auto;padding:6px 10px;
 border-right:0;border-bottom:1px solid var(--line)}nav.side .brand{display:none}nav.side a{white-space:nowrap}
 body.has-side header,body.has-side main{margin-left:0}}
 .song{display:grid;grid-template-columns:1fr auto;gap:6px 14px;padding:12px 14px}
 .song audio{width:100%;height:32px}.song .k{font-family:Consolas,monospace;color:var(--accent)}
 .sit{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden}
-.sit>.h{padding:12px 14px;border-bottom:1px solid var(--line);background:#151922}
+.sit>.h{padding:12px 14px;border-bottom:1px solid var(--line);background:var(--field)}
 .sit>.h b{font-size:15px}.sit>.h div{color:var(--sub);font-size:13px}
 .song+.song{border-top:1px solid var(--line)}
-pre.code{background:#11141a;border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font-size:12px}
+pre.code{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font-size:12px}
+/* チャンネルごとの見た目（2026-12-06 オーナー: 3チャンネルをひと目で区別できるように） */
+.band{background:var(--band);color:var(--bandtext);padding:7px 20px;font-size:12px;font-weight:700;letter-spacing:.04em;
+display:flex;gap:10px;align-items:center;flex-wrap:wrap}.band .tier{background:rgba(0,0,0,.22);padding:1px 8px;border-radius:999px}
+body.has-side .band{margin-left:196px}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;font-weight:900;
+font-size:16px;color:#fff;flex:none}
+nav.side .me{display:flex;gap:10px;align-items:center;padding:8px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+nav.side .me b{font-size:14px;color:var(--text);line-height:1.3}nav.side .me small{display:block;color:var(--sub);font-size:11px}
+nav.side .sw{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;color:var(--sub);font-size:12px}
+nav.side .sw .mark{width:20px;height:20px;font-size:11px;border-radius:6px}
+nav.side .sw.hold{opacity:.55}nav.side .sub{padding-left:18px}
+.hub{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.hubcard{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column}
+.hubcard .top{padding:14px 16px;color:#fff;display:flex;gap:12px;align-items:center}.hubcard .top b{font-size:17px}
+.hubcard .in{padding:12px 16px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.org{border-left:3px solid var(--line);margin:8px 0 0 14px;padding-left:16px}
+body.th-vnotsubo{--bg:#fff6ee;--card:#ffffff;--line:#f1d3c0;--text:#2a1d2e;--sub:#8b6b78;--accent:#e8337f;--ok:#1f9d55;--ng:#d63c3c;--warn:#b77900;
+--hdr:rgba(255,246,238,.94);--side:#fff0e3;--hover:#ffe5d4;--on:#ffd6e7;--field:#fff8f2;--btn:#ffe9dc;--bnbg:#fff1d6;--bnline:#ffc773;
+--band:linear-gradient(90deg,#ff4f9a,#ffb020);--bandtext:#fff}
+body.th-vnotsubo .card,body.th-vnotsubo .hubcard{box-shadow:0 2px 10px rgba(255,79,154,.10);border-radius:16px}
+body.th-shiina{--bg:#120d1c;--card:#1c1530;--line:#352a52;--text:#efe9ff;--sub:#a99cc9;--accent:#b79cff;
+--hdr:rgba(18,13,28,.93);--side:#170f26;--hover:#241a3d;--on:#2b1f4a;--field:#150f24;--btn:#2a2040;--bnbg:#241a3d;--bnline:#4a3a78;
+--band:linear-gradient(90deg,#5b3fc0,#b84ccf);--bandtext:#fff}
+body.th-majiyaba{--bg:#15120f;--card:#1f1a15;--line:#3a2f24;--text:#eee6dc;--sub:#a8998a;--accent:#ff9f43;
+--hdr:rgba(21,18,15,.93);--side:#18140f;--hover:#262019;--on:#2e261c;--field:#14110d;--btn:#2a231b;--bnbg:#2e261c;--bnline:#5a4630;
+--band:repeating-linear-gradient(135deg,#6b5a45 0 14px,#57493a 14px 28px);--bandtext:#fff}
+@media (max-width:860px){body.has-side .band{margin-left:0}}
 """
 
-NAV = [("tasks.html", "動いているタスク"), ("index.html", "動画一覧"), ("music.html", "曲リスト"), ("se.html", "効果音"),
-       ("_投稿/", "投稿の記録"), ("_編集手順.md", "編集手順"), ("_運用方針.md", "運用方針")]
+# Several YouTube channels share this work root. Owner 2026-12-05: keep their pages apart, so a clip of one
+# channel is never queued or uploaded to the other. Every stream belongs to exactly one channel.
+# Owner 2026-12-06: the ろあろああ clip project is the top (本体); Vのツボ and 椎名唯華 切り抜き帳 are in-house
+# sub-brands under it. Each channel has its own pages and its own look (theme) so it is told apart at a glance.
+CHANNELS = {
+    "roaroa": {"label": "ろあちょき", "sub": "ろあろああ の切り抜き", "studio": "UCCZ0TndVUW5Z7jdPRSXT6pw",
+               "color": "#3ea8ff", "index": "index.html", "tasks": "tasks.html", "post": "_投稿",
+               "tier": "main", "mark": "ろ", "motto": "本体 — ろあろああ切り抜きプロジェクト"},
+    "majiyaba": {"label": "まじヤバ切り抜き", "sub": "まじめにヤバシティ 非公式切り抜き（@majiyaba-waiwai）",
+                 "studio": "UCtiG2pJ3q3EMftujBirxF7w", "color": "#ff9f43", "index": "majiyaba.html",
+                 "tasks": "majiyaba_tasks.html", "post": "_まじヤバ",
+                 "tier": "hold", "mark": "ま", "motto": "本体の2つ目 — 保留中（チャンネル名が通るまで停止）"},
+    # 2026-12-06: two new channels (see 切り抜き制作/_V横断 and _椎名唯華 運用方針.md)
+    "vnotsubo": {"label": "Vのツボ", "sub": "VTuber 事務所横断の切り抜き（@vnotsubo）",
+                 "studio": "UC8OUiRssKVDHl8R_i45AWbg", "color": "#ff4f9a", "index": "vnotsubo.html",
+                 "tasks": "vnotsubo_tasks.html", "post": "_V横断",
+                 "tier": "sub", "mark": "V", "motto": "社内別ブランド — VTuberのおもしろ瞬間"},
+    "shiina": {"label": "椎名唯華 切り抜き帳", "sub": "椎名唯華（にじさんじ）非公式切り抜き（@shiina-kirinukichou）",
+               "studio": "UC0PikVRk6_Gr5IBw7inoTlQ", "color": "#9b7bd8", "index": "shiina.html",
+               "tasks": "shiina_tasks.html", "post": "_椎名唯華",
+               "tier": "sub", "mark": "椎", "motto": "社内別ブランド — にじさんじ 椎名唯華"},
+}
+TIER = {"main": "本体", "hold": "本体・保留中", "sub": "社内別ブランド"}
+
+# Each channel's own pages (its sidebar shows only these, plus the switcher and the shared tools).
+NAV = {
+    "roaroa": [("tasks.html", "動いているタスク"), ("index.html", "動画一覧"), ("_投稿/", "投稿の記録"),
+               ("_運用方針.md", "運用方針")],
+    "majiyaba": [("majiyaba_tasks.html", "動いているタスク"), ("majiyaba.html", "動画一覧"), ("_まじヤバ/", "投稿の記録"),
+                 ("_まじヤバ/運用方針.md", "運用方針")],
+    "vnotsubo": [("vnotsubo_tasks.html", "動いているタスク"), ("vnotsubo.html", "動画一覧"), ("_V横断/", "記録・素材"),
+                 ("_V横断/運用方針.md", "運用方針")],
+    "shiina": [("shiina_tasks.html", "動いているタスク"), ("shiina.html", "動画一覧"), ("_椎名唯華/", "記録・素材"),
+               ("_椎名唯華/運用方針.md", "運用方針")],
+}
+COMMON = [("hub.html", "全体（組織と各チャンネル）"), ("music.html", "曲リスト"), ("se.html", "効果音"),
+          ("_編集手順.md", "編集手順")]
+NAV_GROUPS = [(ch, items) for ch, items in NAV.items()] + [(None, COMMON[1:])]   # kept for older callers
 
 
-def _nav(active):
-    links = "".join(f"<a class='{'on' if href == active else ''}' href='/{_u(href)}'>{_e(label)}</a>" for href, label in NAV)
-    return f"<nav class='side'><div class='brand'>切り抜き制作</div>{links}</nav>"
+def channel_of(name, pkg=None, meta=None):
+    """The channel of a stream folder: package `channel:` first, then the streamer, else ろあちょき."""
+    ch = (pkg or {}).get("channel")
+    if ch in CHANNELS:
+        return ch
+    who = name + " " + str((meta or {}).get("uploader") or "") + " " + str((meta or {}).get("channel") or "")
+    for key, c in (("まじめにヤバシティ", "majiyaba"), ("椎名唯華", "shiina"), ("あおぎり高校", "vnotsubo"),
+                   ("ななしいんく", "vnotsubo"), ("Re:AcT", "vnotsubo"), ("のりプロ", "vnotsubo")):
+        if key in who:      # a prepared stream before its clips.src.yaml names the channel
+            return c
+    return "roaroa"
+
+
+def _mark(ch, extra=""):
+    c = CHANNELS[ch]
+    return f"<span class='mark' style='background:{c['color']}{extra}'>{_e(c['mark'])}</span>"
+
+
+def _org_order():
+    """本体 first (main, then the held one), then the sub-brands."""
+    return ([k for k, c in CHANNELS.items() if c["tier"] == "main"] + [k for k, c in CHANNELS.items() if c["tier"] == "hold"]
+            + [k for k, c in CHANNELS.items() if c["tier"] == "sub"])
+
+
+def _nav(active, ch=None):
+    out = []
+    if ch:
+        c = CHANNELS[ch]
+        out.append(f"<div class='me'>{_mark(ch)}<div><b>{_e(c['label'])}</b><small>{_e(TIER[c['tier']])}</small></div></div>")
+        out += [f"<a class='{'on' if href == active else ''}' href='/{_u(href)}'>{_e(label)}</a>" for href, label in NAV[ch]]
+    else:
+        out.append("<div class='me'><span class='mark' style='background:#56606f'>全</span><div><b>切り抜き制作</b>"
+                   "<small>共通ページ</small></div></div>")
+    out.append("<div class='grp'>チャンネルを切り替え</div>")
+    for k in _org_order():
+        c = CHANNELS[k]
+        cls = "sw" + (" hold" if c["tier"] == "hold" else "") + (" sub" if c["tier"] != "main" else "") + (" on" if k == ch else "")
+        out.append(f"<a class='{cls}' href='/{_u(NAV[k][0][0])}'>{_mark(k)}{_e(c['label'])}</a>")
+    out.append("<div class='grp'>共通</div>")
+    out += [f"<a class='{'on' if href == active else ''}' href='/{_u(href)}'>{_e(label)}</a>" for href, label in COMMON]
+    return f"<nav class='side'>{''.join(out)}</nav>"
+
+
+def _chbar(ch):
+    c = CHANNELS[ch]
+    hold = ("<div class='banner'>このチャンネルは保留中です（編集・投稿を止めています）。</div>" if c["tier"] == "hold" else "")
+    return (hold + f"<div class='chbar' style='border-color:{c['color']}'><b style='color:{c['color']}'>{_e(c['label'])}</b>"
+            f" 専用 <span class='crumb'>{_e(c['sub'])} ／ 投稿先 Studio のチャンネルID {c['studio']}"
+            f" ／ 投稿の記録は {_e(c['post'])}</span></div>")
+
+
+def _band(ch):
+    if not ch:
+        return "<div class='band' style='background:linear-gradient(90deg,#3a4250,#56606f)'>切り抜き制作 ／ 共通</div>"
+    c = CHANNELS[ch]
+    parent = "" if c["tier"] == "main" else f"<span>ろあろああ切り抜きプロジェクト ›</span>"
+    return (f"<div class='band'>{parent}<span>{_e(c['label'])}</span><span class='tier'>{_e(TIER[c['tier']])}</span>"
+            f"<span style='opacity:.85;font-weight:400'>{_e(c['motto'])}</span></div>")
 
 JS = """<script>
 function cp(btn){const t=btn.parentElement.querySelector('.v').innerText;
@@ -91,12 +214,14 @@ def _u(path):
     return quote(path.replace("\\", "/"))
 
 
-def _page(title, head_html, body_html, refresh=None, active="index.html"):
+def _page(title, head_html, body_html, refresh=None, active="index.html", ch=None):
     r = f"<meta http-equiv='refresh' content='{refresh}'>" if refresh else ""
+    th = f" th-{ch}" if ch else ""
     return (f"<!doctype html><html lang='ja'><head><meta charset='utf-8'>{r}"
-            f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>{_e(title)}</title>"
-            f"<style>{CSS}</style></head><body class='has-side'>{_nav(active)}<header>{head_html}</header>"
-            f"<main>{body_html}</main>{JS}</body></html>")
+            f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            f"<title>{'【' + CHANNELS[ch]['label'] + '】' if ch else ''}{_e(title)}</title>"
+            f"<style>{CSS}</style></head><body class='has-side{th}'>{_nav(active, ch)}{_band(ch)}<header>{head_html}</header>"
+            f"<main>{_chbar(ch) if ch else ''}{body_html}</main>{JS}</body></html>")
 
 
 def _spec(wd):
@@ -269,12 +394,15 @@ def write_video_page(wd):
     src = pkg.get("source_url") or meta.get("webpage_url")
     if src:
         info += f"<span><a href='{_e(src)}' target='_blank'>元配信を開く</a></span>"
-    head = (f"<a class='crumb' href='../index.html'>← 一覧</a><h1>{_e(meta.get('title') or name)}</h1>"
+    ch = channel_of(name, pkg, meta)
+    head = (f"<a class='crumb' href='../{CHANNELS[ch]['index']}'>← {_e(CHANNELS[ch]['label'])}の一覧</a>"
+            f"<h1>{_e(meta.get('title') or name)}</h1>"
             f"<span class='crumb'>{_e(name)}</span>")
     body = (banner + f"<div class='meta'>{info}</div>"
             + (f"<div class='legend'>字幕の色：{legend}</div>" if legend else "") + review_html + "".join(sections))
     with open(os.path.join(wd, "index.html"), "w", encoding="utf-8") as fh:
-        fh.write(_page(meta.get("title") or name, head, body, refresh=5 if banner else None))
+        fh.write(_page(meta.get("title") or name, head, body, refresh=5 if banner else None,
+                       active=CHANNELS[ch]["index"], ch=ch))
     write_delivery(wd, meta, pkg, rows)
     return os.path.join(wd, "index.html")
 
@@ -343,7 +471,8 @@ def write_ready(wd):
 
 
 def write_index(root):
-    cards = []
+    """One video list per channel: index.html (ろあちょき) and majiyaba.html (まじヤバ切り抜き)."""
+    cards = {ch: [] for ch in CHANNELS}
     for n in sorted(os.listdir(root), reverse=True):
         wd = os.path.join(root, n)
         if not os.path.isdir(wd) or not os.path.exists(os.path.join(wd, "meta.json")):
@@ -358,21 +487,62 @@ def write_index(root):
                  if prog and not prog.get("result") else
                  (f"<span class='tag ok'>合格 {passed}/{len(rows)}本</span>" if rows else "<span class='tag'>未編集</span>"))
         img = f"<img src='{_u(n + '/' + cover)}'>" if cover else "<img>"
-        cards.append(
+        cards[channel_of(n, pkg, meta)].append(
             f"<a class='card vcard' href='{_u(n)}/index.html'>{img}<div class='body'>"
             f"<div class='title'>{_e(meta.get('title') or n)}</div>"
             f"<div class='row'><span class='tag'>{_e(pkg.get('streamer') or meta.get('uploader'))}</span>"
             f"<span class='tag'>{_e(meta.get('upload_date', ''))}</span>"
             f"<span class='tag'>ショート{shorts}・横型{len(rows) - shorts}</span>{state}</div>"
             f"<div class='crumb'>{_e(n)}</div></div></a>")
-    body = "<div style='display:flex;flex-direction:column;gap:12px'>" + "".join(cards) + "</div>" if cards \
-        else "<p class='empty'>まだ動画がありません。</p>"
-    head = "<h1>切り抜き制作</h1><span class='crumb'>動画ごとのフォルダ一覧</span>"
-    with open(os.path.join(root, "index.html"), "w", encoding="utf-8") as fh:
-        fh.write(_page("切り抜き制作", head, body))
+    for ch, c in CHANNELS.items():
+        body = ("<div style='display:flex;flex-direction:column;gap:12px'>" + "".join(cards[ch]) + "</div>" if cards[ch]
+                else "<p class='empty'>まだ動画がありません。</p>")
+        head = f"<h1>動画一覧 — {_e(c['label'])}</h1><span class='crumb'>{len(cards[ch])}配信</span>"
+        with open(os.path.join(root, c["index"]), "w", encoding="utf-8") as fh:
+            fh.write(_page(f"{c['label']} 動画一覧", head, body, active=c["index"], ch=ch))
     write_music(root)
     write_se(root)
+    write_hub(root)
     return os.path.join(root, "index.html")
+
+
+def write_hub(root):
+    """hub.html: the organisation at a glance — 本体 (ろあろああ切り抜きプロジェクト) on top, the in-house
+    sub-brands under it — with each channel's own colour, stream count and how many clips passed QC."""
+    stat = {ch: {"streams": 0, "clips": 0, "passed": 0, "busy": 0} for ch in CHANNELS}
+    for n in os.listdir(root):
+        wd = os.path.join(root, n)
+        if n.startswith("_") or not os.path.isdir(wd) or not os.path.exists(os.path.join(wd, "meta.json")):
+            continue
+        ch = channel_of(n, _spec(wd).get("package"), _lj(os.path.join(wd, "meta.json"), {}) or {})
+        qc = _lj(os.path.join(wd, "out", "qc.json"), []) or []
+        st = stat[ch]
+        st["streams"] += 1
+        st["clips"] += len(qc)
+        st["passed"] += sum(1 for r in qc if r.get("pass"))
+        prog = _lj(os.path.join(wd, "progress.json"))
+        pg = _age(os.path.join(wd, "progress.json"))
+        st["busy"] += bool(prog and not prog.get("result") and pg is not None and pg < 900)
+
+    def card(ch):
+        c, st = CHANNELS[ch], stat[ch]
+        grad = {"vnotsubo": "linear-gradient(90deg,#ff4f9a,#ffb020)", "shiina": "linear-gradient(90deg,#5b3fc0,#b84ccf)",
+                "majiyaba": "repeating-linear-gradient(135deg,#6b5a45 0 14px,#57493a 14px 28px)"}.get(
+            ch, "linear-gradient(90deg,#1d6fd1,#3ea8ff)")
+        busy = f"<span class='tag warn'>処理中 {st['busy']}</span>" if st["busy"] else ""
+        return (f"<div class='hubcard'><div class='top' style='background:{grad}'>{_mark(ch, ';background:rgba(0,0,0,.25)')}"
+                f"<div><b>{_e(c['label'])}</b><div style='font-size:12px;opacity:.9'>{_e(TIER[c['tier']])}</div></div></div>"
+                f"<div class='in'><div class='crumb'>{_e(c['sub'])}</div>"
+                f"<div class='row'><span class='tag'>配信 {st['streams']}</span><span class='tag ok'>合格 {st['passed']}/{st['clips']}本</span>{busy}</div>"
+                f"<div class='links'>" + "".join(f"<a href='/{_u(h)}'>{_e(t)}</a>" for h, t in NAV[ch]) + "</div></div></div>")
+    main = [k for k in CHANNELS if CHANNELS[k]["tier"] in ("main", "hold")]
+    subs = [k for k in CHANNELS if CHANNELS[k]["tier"] == "sub"]
+    body = ("<h2>本体 — ろあろああ切り抜きプロジェクト（トップ）</h2><div class='hub'>" + "".join(card(k) for k in main) + "</div>"
+            "<div class='org'><h2>社内別ブランド（本体の傘下）</h2><div class='hub'>" + "".join(card(k) for k in subs) + "</div></div>")
+    head = "<h1>切り抜き制作 — 全体</h1><span class='crumb'>チャンネルごとのページは左の切り替えから</span>"
+    with open(os.path.join(root, "hub.html"), "w", encoding="utf-8") as fh:
+        fh.write(_page("全体", head, body, active="hub.html"))
+    return os.path.join(root, "hub.html")
 
 
 def _lj(p, default=None):
@@ -421,11 +591,23 @@ def _gpu_busy():
 
 
 def write_tasks(root):
-    """One page for "what is running right now" plus where every stream is in the flow
-    (prepare → edit → qc → ready → scheduled). Rebuilt on every request by `clipper serve`."""
-    now = time.time()
+    """One page per channel for "what is running right now" plus where every stream is in the flow
+    (prepare → edit → qc → ready → scheduled): tasks.html (ろあちょき), majiyaba_tasks.html (まじヤバ切り抜き).
+    Rebuilt on every request by `clipper serve`. A page only ever lists its own channel's streams and queue."""
+    for ch in CHANNELS:
+        _write_tasks_ch(root, ch)
+    return os.path.join(root, "tasks.html")
+
+
+def _write_tasks_ch(root, ch):
+    c = CHANNELS[ch]
+    roa = ch == "roaroa"
+    post = os.path.join(root, c["post"])
     running, board = [], []
     plog = os.path.join(root, "prepare.log")
+    if not roa:   # ろあちょき以外の素材準備は <投稿フォルダ>/prep*.log
+        plog = max((os.path.join(post, x) for x in ("prep.log", "prep2.log")),
+                   key=lambda q: _age(q) if _age(q) is not None else 1e18)
     pa = _age(plog)
     if pa is not None and pa < 600:
         last = ""
@@ -439,7 +621,7 @@ def write_tasks(root):
         running.append(("過去配信の準備（取得・文字起こし）", last, _ago(pa), "/prepare.log"))
     wlog = os.path.join(root, "_状況", "watch.log")
     wa = _age(wlog)
-    if wa is not None and wa < 3600:
+    if roa and wa is not None and wa < 3600:
         try:
             with open(wlog, encoding="utf-8", errors="replace") as fh:
                 wl = [ln.strip() for ln in fh.readlines()[-12:] if ln.strip() and "Deprecated" not in ln]
@@ -449,12 +631,18 @@ def write_tasks(root):
     if _gpu_busy():
         running.append(("GPU 使用中", "文字起こし・声の分離・品質チェックの聞き取りのどれかが動いています", "いま", ""))
     for note in (_lj(os.path.join(root, "_状況", "作業中.json"), {}) or {}).get("tasks", []):
+        if (note.get("channel") or "roaroa") != ch:
+            continue
         running.append((note.get("who", "作業"), note.get("what", ""), note.get("since", ""), note.get("link", "")))
-    rec = _lj(os.path.join(root, "_投稿", "投稿記録.json"), {}) or {}
-    ra = _age(os.path.join(root, "_投稿", "投稿記録.json"))
+    rec_p = os.path.join(post, "投稿記録.json" if roa else "ledger.json")
+    rec = _lj(rec_p, {}) or {}
+    if isinstance(rec, list):   # _まじヤバ/ledger.json is a plain list of uploaded videos
+        rec = {"videos": rec}
+    ra = _age(rec_p)
     if ra is not None and ra < 1800:
-        running.append(("YouTube 予約投稿（投稿担当）", f"記録済み {len(rec.get('videos') or [])}本", _ago(ra), "/_投稿/"))
-    holds = (_lj(os.path.join(root, "_投稿", "hold.json"), {}) or {}).get("hold", [])
+        running.append((f"YouTube 予約投稿（{c['label']}）", f"記録済み {len(rec.get('videos') or [])}本", _ago(ra),
+                        "/" + _u(c["post"]) + "/"))
+    holds = (_lj(os.path.join(post, "hold.json"), {}) or {}).get("hold", [])
     published = {}
     for v in rec.get("videos") or []:
         published.setdefault(v.get("stream"), []).append(v)
@@ -463,6 +651,8 @@ def write_tasks(root):
         if not os.path.isdir(wd) or n.startswith("_") or not os.path.exists(os.path.join(wd, "meta.json")):
             continue
         meta = _lj(os.path.join(wd, "meta.json"), {}) or {}
+        if channel_of(n, _spec(wd).get("package"), meta) != ch:
+            continue
         prog = _lj(os.path.join(wd, "progress.json"))
         pg = _age(os.path.join(wd, "progress.json"))
         if prog and not prog.get("result") and pg is not None and pg < 900:
@@ -494,21 +684,22 @@ def write_tasks(root):
                        f"<span class='crumb'>{_e(c)}</span>" + (f"<a href='{_e(d)}'>詳細</a>" if d else "") +
                        f"</div><div class='crumb'>{_e(b)}</div></div>" for a, b, c, d in running) \
         or "<p class='empty'>いま動いている処理はありません。</p>"
-    queue = _lj(os.path.join(root, "_投稿", "queue.json"), []) or []
+    queue = _lj(os.path.join(post, "queue.json"), []) or []
     done_ids = {(v.get("stream"), v.get("clip")) for v in rec.get("videos") or []}
     soon = sorted([q for q in queue if q.get("scheduled_at")], key=lambda q: q["scheduled_at"])[:20]
     q_html = "".join(f"<tr><td>{_e(q['scheduled_at'][5:16].replace('T', ' '))}</td><td>{'ショート' if q.get('format') == 'short' else '横型'}</td>"
                      f"<td>{_e(q.get('title'))}</td><td><span class='tag {'ok' if (q.get('stream'), q.get('clip')) in done_ids else ''}'>"
                      f"{'予約済み' if (q.get('stream'), q.get('clip')) in done_ids else '予定'}</span></td></tr>" for q in soon)
     hold_html = "".join(f"<div class='banner'>保留: {_e(h.get('stream_prefix'))} — {_e(h.get('reason'))}</div>" for h in holds)
-    eq = _lj(os.path.join(root, "_状況", "編集待ち.json"), {}) or {}
+    eq = (_lj(os.path.join(root, "_状況", "編集待ち.json"), {}) or {}) if roa else {}
     eq_rows = [(x, "新着", "ok") for x in eq.get("fresh", [])] + [(x, "ストック", "") for x in eq.get("stock", [])]
+    eq_rows = [r for r in eq_rows if channel_of(r[0].get("folder", ""), None, {}) == ch]
     eq_html = ("<h2>編集待ちリスト（新着が先、ストックはその後）</h2><table class='tbl'><tr><th>順</th><th>区分</th><th>配信日</th><th>配信</th><th>準備</th></tr>"
                + "".join(f"<tr><td>{i + 1}</td><td><span class='tag {c}'>{k}</span></td><td>{_e(x.get('date'))}</td>"
                          f"<td>{_e(x.get('title'))}</td><td>{'済' if x.get('prepared') else '準備中'}</td></tr>"
                          for i, (x, k, c) in enumerate(eq_rows[:12])) + "</table>") if eq_rows else ""
     # Fixed versions waiting to replace uploaded videos (owner 2026-11-25: swap later, track the state).
-    sw = _lj(os.path.join(root, "_投稿", "差し替え待ち.json"), {}) or {}
+    sw = (_lj(os.path.join(post, "差し替え待ち.json"), {}) or {}) if roa else {}
     sw_items = sw.get("items") or []
     tag = {"書き直し中": "", "準備済み": "ok", "差し替え済み": "ok", "不合格": "warn"}
     sw_html = ("<h2>差し替え待ち（修正版の準備。差し替えはオーナーの合図で）</h2>"
@@ -523,13 +714,13 @@ def write_tasks(root):
             + "".join(board) + "</table>"
             + (f"<h2>予約投稿の予定（早い順）</h2><table class='tbl'><tr><th>公開日時</th><th>形式</th><th>タイトル</th><th>状態</th></tr>{q_html}</table>"
                if q_html else ""))
-    head = f"<h1>動いているタスク</h1><span class='crumb'>{time.strftime('%H:%M:%S')} 時点・10秒ごとに自動更新</span>"
+    head = f"<h1>動いているタスク — {_e(c['label'])}</h1><span class='crumb'>{time.strftime('%H:%M:%S')} 時点・10秒ごとに自動更新</span>"
     css = ("<style>.tbl{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line)}"
            ".tbl td,.tbl th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}"
            ".tbl th{color:var(--sub);font-weight:600}</style>")
-    out = os.path.join(root, "tasks.html")
+    out = os.path.join(root, c["tasks"])
     with open(out, "w", encoding="utf-8") as fh:
-        fh.write(_page("動いているタスク", head, css + body, refresh=10, active="tasks.html"))
+        fh.write(_page(f"{c['label']} 動いているタスク", head, css + body, refresh=10, active=c["tasks"], ch=ch))
     return out
 
 

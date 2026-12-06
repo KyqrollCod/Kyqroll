@@ -7,3 +7,4 @@ clipper/config/local.yaml
 clipper/models/
 clipper/assets/bgm/
 clipper/assets/se/*.wav
+clipper/voices/

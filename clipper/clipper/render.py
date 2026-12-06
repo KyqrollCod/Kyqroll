@@ -103,7 +103,12 @@ def build_clip_lines(clip, words, gl, st, fmt):
     if clip.get("subs") is not None:
         return clip["subs"]
     sc = st[fmt]["subs"]
-    return auto_lines(words, float(clip["start"]), float(clip["end"]), sc["max_chars_per_line"], gl)
+    # Per segment: a line built across a cut would carry words from the part that was removed.
+    spans = clip.get("segments") or [[clip["start"], clip["end"]]]
+    out = []
+    for a, b in spans:
+        out += auto_lines(words, float(a), float(b), sc["max_chars_per_line"], gl)
+    return out
 
 
 def auto_se(clip, lines, zooms, mp, st, fmt="short", taken=()):
@@ -167,6 +172,88 @@ def make_badge(label, color, size, st, path, bubble=False):
            stroke_width=max(2, fs // 12), stroke_fill=(20, 20, 30, 255))
     im.resize((size, size), Image.LANCZOS).save(path)
     return path
+
+
+def card_slot(cfg, fmt, rows=2):
+    """Where a speaker card sits: short = left, just above the subtitle block; long = top-left."""
+    cd = cfg.get("card") or {}
+    size = int(cd.get("size", 200 if fmt == "short" else 170))
+    if fmt == "long":
+        return int(cd.get("x", 36)), int(cd.get("y", 30)), size
+    bottom = int(cfg["subs"]["bottom_y"])
+    fs = int(cfg["subs"]["font_size"])
+    y = int(cd.get("y", bottom - rows * fs * 1.12 - size - int(cd.get("gap", 14))))
+    return int(cd.get("x", 36)), y, size
+
+
+def card_speakers(clip):
+    """Named speakers that get a card: in the voice bank with an icon, and not the channel's host
+    (the host is on screen already). `cards: false` on a clip turns them off."""
+    if clip.get("cards") is False:
+        return {}
+    from .voicebank import info
+    out = {}
+    for ln in clip.get("subs") or []:
+        n = ln.get("speaker")
+        if n and n not in out and n != clip.get("host") and n not in ("配信者", "相手", "読み上げ", "default"):
+            ic = info(n).get("icon")
+            if ic:
+                out[n] = ic
+    return out
+
+
+def make_card(icon, color, size, path, name=None, st=None):
+    """Round icon with a white ring and an outer ring in the speaker's colour (RGBA PNG)."""
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    s = 3
+    S = size * s
+    col = tuple(int(color.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) if color else (255, 255, 255)
+    src = icon if os.path.isabs(icon) else os.path.join(ROOT, icon)
+    im = ImageOps.fit(Image.open(src).convert("RGB"), (S, S), Image.LANCZOS)
+    mask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, S - 1, S - 1], fill=255)
+    out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(out)
+    d.ellipse([0, 0, S - 1, S - 1], fill=col + (255,))                       # outer colour ring
+    r1 = int(S * 0.035)
+    d.ellipse([r1, r1, S - 1 - r1, S - 1 - r1], fill=(255, 255, 255, 255))   # white ring
+    r2 = int(S * 0.075)
+    inner = im.resize((S - 2 * r2, S - 2 * r2), Image.LANCZOS)
+    m2 = mask.resize(inner.size, Image.LANCZOS)
+    out.paste(inner, (r2, r2), m2)
+    if name and st:
+        fs = int(S * 0.15)
+        font = ImageFont.truetype(os.path.join(fonts_dir(st), st["font_telop_file"]), fs)
+        tw = d.textlength(name, font=font)
+        pw, ph = tw + fs * 0.9, fs * 1.35
+        x0, y0 = (S - pw) / 2, S - ph * 0.95
+        d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=ph / 2, fill=col + (255,), outline=(255, 255, 255, 255),
+                            width=max(2, s * 2))
+        d.text((S / 2, y0 + ph / 2), name, font=font, fill=(255, 255, 255, 255), anchor="mm",
+               stroke_width=max(2, fs // 10), stroke_fill=(20, 20, 30, 255))
+    out.resize((size, size), Image.LANCZOS).save(path)
+    return path
+
+
+def speaker_cards(clip, lines, cfg, fmt, st, tmp):
+    """[(png, lines of that speaker, (x, y))] for every carded speaker who talks in the clip."""
+    from .voicebank import info
+    res = []
+    if not (cfg.get("card") or {}).get("enabled", True):
+        return res
+    x, y, size = card_slot(cfg, fmt)
+    bd = (clip.get("_av") or {}).get("badge")
+    if fmt == "short" and bd:          # avatar/stack layouts: the card takes the partner badge's spot
+        x, y, size = int(bd["x"]), int(bd["y"]), int(bd.get("size", size))
+    for k, (name, icon) in enumerate(card_speakers(clip).items()):
+        spans = [ln for ln in lines if ln.get("speaker") == name]
+        if not spans:
+            continue
+        color = (cfg.get("speakers") or {}).get(name) or info(name).get("color") or "#FFFFFF"
+        png = make_card(icon, color, size, os.path.join(tmp, f"card_{k}.png"),
+                        name=(cfg.get("card") or {}).get("show_name", False) and name or None, st=st)
+        res.append((png, spans, (x, y)))
+    return res
 
 
 def source_silences(src, start, end, noise="-45dB", min_dur=1.0):
@@ -303,7 +390,18 @@ def render_clip(wd, clip, st, gl, out_path, words):
     bg = cfg.get("background", "#000000").lstrip("#")
     sw, sh = info["width"], info["height"]
     # 2) Layout.
-    if fmt == "long":
+    if fmt == "long" and float(clip.get("game_scale", 1.0)) < 1.0:
+        # Game shrunk (e.g. 0.8) at `game_y` over a blurred, darkened copy of itself, so the telop band
+        # below never covers the game's own text box (人生ゲーム etc. tell the story in that box).
+        gs = float(clip["game_scale"])
+        gw, gh = int(W * gs) // 2 * 2, int(H * gs) // 2 * 2
+        g.append("[cv]split=2[lb0][lg0]")
+        g.append(f"[lb0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                 f"boxblur=30:2,eq=brightness=-0.22,setsar=1[lbg]")
+        g.append(f"[lg0]scale={gw}:{gh}:force_original_aspect_ratio=decrease:flags=lanczos,setsar=1[lfg]")
+        g.append(f"[lbg][lfg]overlay=(W-w)/2:{int(clip.get('game_y', 0))}[base]")
+        g.append(_zoomed("base", W, H, zooms, "comp", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
+    elif fmt == "long":
         g.append(f"[cv]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
                  f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=0x{bg},setsar=1[base]")
         g.append(_zoomed("base", W, H, zooms, "comp", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
@@ -416,6 +514,14 @@ def render_clip(wd, clip, st, gl, out_path, words):
         g.append(f"[{cur}][ov{k}]overlay={x}:{y}-h/2:enable='between(t\\,{o:.3f}\\,{e:.3f})':shortest=1[o{k}]")
         cur, idx = f"o{k}", idx + 1
 
+    # 3b) Speaker cards: the round icon of a named collab partner while they talk (competitor study
+    #     2026-12-06: biiino / V好きの一般人 / 白瀬 all show the partner's icon with their lines).
+    for k, (png, spans, (cx_, cy_)) in enumerate(speaker_cards(clip, lines, cfg, fmt, st, tmp)):
+        inputs += ["-loop", "1", "-i", png]
+        en = tree_expr((f"between(t\\,{ln['start']:.3f}\\,{ln['end']:.3f})" for ln in spans), "+")
+        g.append(f"[{cur}][{idx}:v]overlay=x={cx_}:y={cy_}:enable='{en}':shortest=1[sc{k}]")
+        cur, idx = f"sc{k}", idx + 1
+
     # 4) Subtitles and text.
     # Flash: a two-step white flash at hand-picked moments (an impact, a reveal). `flash: [<source sec>]`
     for k, fsec in enumerate(clip.get("flash") or []):
@@ -525,6 +631,22 @@ def render_clip(wd, clip, st, gl, out_path, words):
         rests = [(mp.to_out_clamped(float(a)), mp.to_out_clamped(float(b))) for a, b in clip.get("bgm_rest") or []]
         rests = [(a, b) for a, b in rests if b - a > 0.5]
         rests += [tuple(x) for x in game_music["spans_out"]]   # never over the game's own music
+        # bgm_mode: gaps (owner 2026-12-06, 椎名 channel: "BGM only at the right moments, never in the
+        # way of the voices"): the BGM rests through every run of talk of 8 s or more and is heard only
+        # in the intro, the pauses, scene changes and after a punchline.
+        if str(clip.get("bgm_mode", cfg.get("bgm_mode", "bed"))) == "gaps":
+            run_a = run_b = None
+            talk = []
+            for ln in sorted(lines, key=lambda l: l["start"]):
+                if run_b is not None and ln["start"] - run_b <= 1.2:
+                    run_b = max(run_b, ln["end"])
+                else:
+                    if run_a is not None:
+                        talk.append((run_a, run_b))
+                    run_a, run_b = ln["start"], ln["end"]
+            if run_a is not None:
+                talk.append((run_a, run_b))
+            rests += [(a, b - 0.5) for a, b in talk if b - a >= 8.0]
         # bgm_spots [{at, bgm, dur, offset, db}]: a spot song for `dur` seconds from `at` (source sec), then
         # back to the base song. The base fades out under each spot, so only one song plays at a time.
         spots = []

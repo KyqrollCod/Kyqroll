@@ -125,7 +125,8 @@ def cmd_render(a):
     pkg = (load_yaml(os.path.join(wd, "clips.yaml")) or {}).get("package") or {}
     for c in _clips(wd, a.only):
         # Per-video defaults from `package:` (stand-in art, partner name, BGM); a clip may override.
-        for key in ("avatar", "partner_name", "bgm", "avatar_speaker", "partner_speaker"):
+        for key in ("avatar", "partner_name", "bgm", "avatar_speaker", "partner_speaker", "host", "cards", "bgm_mode",
+                    "bgm_db"):
             if key in pkg and key not in c:
                 c[key] = pkg[key]
         if c.get("format", "short") == "short" and pkg.get("short_layout") and "layout_fixed" not in c:
@@ -168,7 +169,8 @@ def cmd_render(a):
                                               c.get("cover_text") or c["hook"], st,
                                               os.path.join(out_dir, f"{c['id']}_cover.jpg"),
                                               avatar=c.get("avatar") or pkg.get("avatar"),
-                                              seed=f"{os.path.basename(wd)}:{c['id']}", focus=c.get("cover_focus"))
+                                              seed=f"{os.path.basename(wd)}:{c['id']}", focus=c.get("cover_focus"),
+                                              tag=pkg.get("thumb_tag"))
             except Exception as e:   # a cover must never fail the build
                 print(f"  {c['id']}: 表紙を作れませんでした（{e}）")
         if c.get("format") == "long" and c.get("thumbnail_text"):
@@ -179,7 +181,8 @@ def cmd_render(a):
                                             seed=f"{os.path.basename(wd)}:{c['id']}",
                                             font=c.get("thumbnail_font"), palette=c.get("thumbnail_palette"),
                                             quotes=c.get("thumbnail_quotes") or thumb_quotes(c),
-                                            partner=c.get("partner_name") or pkg.get("partner_name"))
+                                            partner=c.get("partner_name") or pkg.get("partner_name"),
+                                            tag=pkg.get("thumb_tag"))
         reports.append(r)
         print(f"  {r['id']}: {r['duration']}s ({r['segments']} segments, -{r['removed_sec']}s) -> {out}")
     _merge_json(os.path.join(out_dir, "render.json"), reports, lambda r: r["id"])
@@ -295,8 +298,18 @@ def cmd_align(a):
                 est_w = [(float(x["start"]), float(x["end"])) if x.get("_m") else None for x in lines_w]
                 est_c = ctc_starts(lines, v, s0, s0, s1)
             timing += [dict(t, clip=c["id"]) for t in combine_timing(lines, est_w, est_c, speech_on(v, s0), s0, s1)]
-        for ln in lines:
+        # Hand-checked start times (source seconds) win over every estimate: `sub_at: {text: sec}`,
+        # text as in the script without '@話者:' / '*' / line breaks. Keeps each line's duration.
+        pins = {str(k).replace("\n", ""): float(v) for k, v in (c.get("sub_at") or {}).items()}
+        for i, ln in enumerate(lines):
             ln.pop("_m", None)
+            key = ln["text"].replace("\n", "").lstrip("*")
+            if key in pins:
+                dur = float(ln["end"]) - float(ln["start"])
+                nxt = float(lines[i + 1]["start"]) if i + 1 < len(lines) else s1
+                ln["start"] = pins[key]
+                ln["end"] = min(max(pins[key] + max(dur, 0.6), pins[key] + 0.6), max(nxt, pins[key] + 0.6))
+                print(f"  {c['id']}: 「{key}」の開始を手で指定 {pins[key]}")
         print(f"  {c['id']}: {len(lines)} lines" + "".join(f"\n      - {w}" for w in warn))
         bad |= bool(warn)
     if timing:
@@ -332,8 +345,51 @@ def cmd_align(a):
         review = rep.get("_review", [])
         save_json(os.path.join(wd, "speaker_review.json"), review)
         print(f"  話者の確認候補（自信が低い行）: {len(review)}行 → 動画ページに一覧")
+    if (spec.get("package") or {}).get("solo"):
+        print(f"  ソロ配信: {unify_solo(spec)}行を配信者に統一")
+    cast = (spec.get("package") or {}).get("cast")
+    if not getattr(a, "no_speakers", False) and cast:
+        # Named voices (voicebank): `package: {cast: [椎名唯華, 葛葉, ...], host: 椎名唯華}` turns the
+        # 配信者/相手 roles into names, so a collab of any size gets the right name, colour and icon.
+        from .diarize import _norm
+        from .voicebank import label_named
+        chat_p = os.path.join(wd, "chat.json")
+        chat_norm = [_norm(m.get("text", "")) for m in (load_json(chat_p) if os.path.exists(chat_p) else [])
+                     if len(_norm(m.get("text", ""))) >= 4]
+        cnt = label_named(source_path(wd), [c for c in spec.get("clips", []) if c.get("subs")], cast,
+                          host=(spec.get("package") or {}).get("host"), chat_norm=chat_norm)
+        print("  声の登録で名前を判定: " + "・".join(f"{k} {v}行" for k, v in cnt.items() if not k.startswith("_"))
+              + f"（声で決めきれず役割から補った行 {cnt.get('_unsure', 0)}）")
     save_yaml(path, spec)
     return not bad
+
+
+def unify_solo(spec):
+    """Solo stream: every voice is the streamer (character voices and pitch changes are not a second
+    person). Chat read-outs keep their colour; hand-set "@名前:" lines (_forced) are kept."""
+    n = 0
+    for c in spec.get("clips", []):
+        for ln in c.get("subs") or []:
+            if ln.get("speaker") not in (None, "配信者", "読み上げ") and not ln.get("_forced"):
+                ln["speaker"] = "配信者"
+                n += 1
+    return n
+
+
+def cmd_voice(a):
+    from . import voicebank as vb
+    if a.action == "list":
+        for n in vb.names():
+            X = vb.exemplars(n)
+            i = vb.info(n)
+            print(f"{n}: {0 if X is None else len(X)}窓 色={i.get('color')} アイコン={i.get('icon')} 登録元={i.get('enrolled')}")
+        return
+    if a.action == "icon":
+        path = vb.fetch_icon(a.name, a.src)
+        print(f"{a.name}: アイコン {path}")
+        return
+    n = vb.enroll(a.name, a.src, a.start, a.dur, color=a.color, icon=a.icon)
+    print(f"{a.name}: {n}窓を登録")
 
 
 def _ml_available():
@@ -568,6 +624,9 @@ def write_edit_queue(root, fresh_days=3):
         if os.path.exists(os.path.join(wd, "clips.src.yaml")):
             continue
         meta = load_json(os.path.join(wd, "meta.json"))
+        from .site import channel_of
+        if channel_of(n, None, meta) != "roaroa":   # ろあちょき only: other channels have their own queues
+            continue
         d = meta.get("upload_date") or n[:8]
         try:
             age = (today - _dt.date(int(d[:4]), int(d[4:6]), int(d[6:8]))).days
@@ -632,11 +691,14 @@ def cmd_serve(a):
         def do_GET(self):
             p = self.path.split("?")[0]
             try:
-                if p in ("/", "/tasks.html"):
+                from .site import CHANNELS
+                tasks = {"/" + c["tasks"] for c in CHANNELS.values()}
+                lists = {"/" + c["index"] for c in CHANNELS.values()} | {"/hub.html"}
+                if p == "/" or p in tasks:
                     write_tasks(root)
                     if p == "/":
-                        self.path = "/tasks.html"
-                elif p == "/index.html" and _t.time() - last["index"] > 60:
+                        self.path = "/tasks.html"   # the top: 本体（ろあちょき）
+                elif p in lists and _t.time() - last["index"] > 60:
                     write_index(root)
                     last["index"] = _t.time()
             except Exception as e:  # noqa: BLE001 — a page error must never take the site down
@@ -776,6 +838,11 @@ def main(argv=None):
     s = sub.add_parser("align"); s.add_argument("work"); s.add_argument("--only")
     s.add_argument("--no-speakers", action="store_true", help="話者の色分けをしない")
     s.set_defaults(f=lambda a: sys.exit(0 if cmd_align(a) else 1))
+    s = sub.add_parser("voice", help="声の登録（ソロ配信の一部から）・アイコン取得・一覧: voice enroll 名前 URL --start 600 --dur 600")
+    s.add_argument("action", choices=["enroll", "icon", "list"]); s.add_argument("name", nargs="?")
+    s.add_argument("src", nargs="?", help="enroll: 配信URLか音声ファイル / icon: チャンネルURL")
+    s.add_argument("--start", type=float, default=600); s.add_argument("--dur", type=float, default=600)
+    s.add_argument("--color"); s.add_argument("--icon"); s.set_defaults(f=cmd_voice)
     s = sub.add_parser("calibrate"); s.add_argument("work"); s.add_argument("--at", type=float, default=600); s.set_defaults(f=cmd_calibrate)
     s = sub.add_parser("run"); fetch_args(s); asr_args(s); s.add_argument("--pick", default="")
     s.add_argument("--formats", default="short"); s.set_defaults(f=cmd_run)

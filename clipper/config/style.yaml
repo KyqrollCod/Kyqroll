@@ -60,6 +60,14 @@ short:
     配信者: "#4FD4FF"
     相手: "#FFA040"
     読み上げ: "#A6E35A"
+    # まじめにヤバシティ（公式メンバー紹介の字幕色: 青/茶/黄/紫/緑/赤）。script の @鬱先生: のように指定
+    鬱先生: "#3C8CFF"
+    エーミール: "#B07A45"
+    シャオロン: "#FFD21F"
+    ショッピ: "#A45CFF"
+    ゾム: "#2ECC55"
+    トントン: "#FF4040"
+    話者: "#FFFFFF"         # 声の主が確かでない行（色で決めつけない）
   name_labels: []         # [{text: "ざき", x: 540, y: 690, color: "#FF8A1F"}]（letterbox 時に常時表示）
   crop:
     center_x: 0.5         # crop 時の切り抜き中心（0=左端, 1=右端）
@@ -96,6 +104,7 @@ short:
   auto_se: true           # 強調行=pop、ズーム=whoosh、keep=impact、読み上げ=ding を自動で付ける
   bgm: comical            # comical / tension / none（clips.src.yaml の package.bgm やクリップの bgm で上書き）
   bgm_db: -27             # BGM の音量（オーナー 2026-11-23: あくまで背景。声が出ている間はさらに自動で下がる）
+  card: {size: 270, x: 36, gap: 14, show_name: false}   # コラボ相手の丸アイコン（声の登録で名前が付いた行）。字幕の上・左。avatar/stack では badge の位置。名前札はなし（オーナー 2026-12-06: アイコンで分かる）
   safe:                   # YouTube ショートのUIに隠れる領域（ここに文字を置かない）
     bottom_px: 300
     right_px: 140
@@ -105,6 +114,7 @@ long:
   fps: 60
   min_sec: 180
   target_min_sec: 600     # 目安の下限（オーナー 2026-11-22: 10分ぐらいが最低ラインの目安。下回ると警告）
+  card: {size: 170, x: 36, y: 30, show_name: false}    # コラボ相手の丸アイコン（左上）。その人の字幕はアイコンの右に出る（biiino / V好きの一般人 型）
   background: "#000000"
   subs:
     font_size: 80         # オーナー指示 2026-11-21: 大きく、少し上に
@@ -122,6 +132,13 @@ long:
     配信者: "#4FD4FF"
     相手: "#FFA040"
     読み上げ: "#A6E35A"
+    鬱先生: "#3C8CFF"
+    エーミール: "#B07A45"
+    シャオロン: "#FFD21F"
+    ショッピ: "#A45CFF"
+    ゾム: "#2ECC55"
+    トントン: "#FF4040"
+    話者: "#FFFFFF"
   auto_se: true
   bgm: chill_223am       # 横型の土台は落ち着いた曲（曲リストの「横型の土台OK」）。盛り上がる所は bgm_spots
   bgm_db: -30             # 横型はさらに控えめに（ゲーム音が主役）
@@ -165,6 +182,13 @@ thumbnail:
     blue:   {text: ["#FFFFFF", "#FFFFFF"], key: ["#7DF3FF", "#1E7BFF"], stroke: "#03102A", outer: "#FFFFFF", accent: "#1E7BFF"}
     purple: {text: ["#FFFFFF", "#FFFFFF"], key: ["#E2C6FF", "#8A3CFF"], stroke: "#14002E", outer: "#FFFFFF", accent: "#9146FF"}
     mono:   {text: ["#FFFFFF", "#E6E6E6"], key: ["#FF5A5A", "#C00000"], stroke: "#000000", outer: null, accent: "#C00000"}
+    # まじめにヤバシティ: 『』の語（メンバー名など）を公式の字幕色で。thumbnail_palette: ゾム のように指定
+    鬱先生:     {text: ["#FFFFFF", "#FFFFFF"], key: ["#9CC8FF", "#1E5BFF"], stroke: "#000000", outer: "#FFFFFF", accent: "#1E5BFF"}
+    エーミール: {text: ["#FFFFFF", "#FFFFFF"], key: ["#F0C08A", "#8A5A2B"], stroke: "#000000", outer: "#FFFFFF", accent: "#8A5A2B"}
+    シャオロン: {text: ["#FFFFFF", "#FFFFFF"], key: ["#FFF65C", "#FFB800"], stroke: "#000000", outer: null, accent: "#E0A800"}
+    ショッピ:   {text: ["#FFFFFF", "#FFFFFF"], key: ["#E2C6FF", "#8A3CFF"], stroke: "#000000", outer: "#FFFFFF", accent: "#8A3CFF"}
+    ゾム:       {text: ["#FFFFFF", "#FFFFFF"], key: ["#8CFFA6", "#12A03C"], stroke: "#000000", outer: "#FFFFFF", accent: "#12A03C"}
+    トントン:   {text: ["#FFFFFF", "#FFFFFF"], key: ["#FF8A8A", "#E01010"], stroke: "#000000", outer: "#FFFFFF", accent: "#E01010"}
 
 analysis:
   bin_sec: 1.0

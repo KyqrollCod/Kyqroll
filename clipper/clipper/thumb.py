@@ -50,11 +50,14 @@ def lift_dark(img, target=105.0, max_gain=2.2):
     return img.point(lut * 3)
 
 
-STYLES = ("caption", "quotes", "face", "comment", "drama")
+STYLES = ("caption", "quotes", "face", "comment", "drama", "bubbles")
 AUTO_STYLES = ("caption", "quotes", "face", "comment")   # drama (heavy mincho) only when asked: serious / horror
 # Owner 2026-11-23: modelled on popular JP clip channels — text is the hero (heavy gothic, thick black
 # outline + thin outer edge, gradient key words), stacked quotes with speaker icons, a big cut-out face.
 # Readable and loud first; originality from the streamer's blue / Twitch purple accents and icons.
+# bubbles (2026-12-05, from the top まじめにヤバシティ clip thumbnails): white speech bubbles with lines
+# said in the clip across the top, a small context line + a huge payoff line at the bottom, the member's
+# name as the key word in their official colour (palette = member). No character art (guideline).
 
 
 def _h(s):
@@ -84,13 +87,13 @@ def design(st, seed="", font=None, palette=None, style=None):
 
 
 def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=None, focus=None, seed="",
-                   font=None, palette=None, quotes=None, partner=None):
+                   font=None, palette=None, quotes=None, partner=None, tag=None):
     """style: caption / quotes / face / comment / drama (unset → rotates per stream + clip number).
     quotes: [{"text", "speaker"}] lines said in the clip (for quotes / comment)."""
     style = style if style in STYLES else AUTO_STYLES[_pick("style", seed, len(AUTO_STYLES))]
     if style == "face" and not (avatar and os.path.exists(avatar)):
         style = "caption"
-    if style in ("quotes", "comment") and not quotes:
+    if style in ("quotes", "comment", "bubbles") and not quotes:
         style = "caption"
     dz = design(st, seed, font, palette, style)
     W, H = st["thumbnail"]["size"]
@@ -99,7 +102,11 @@ def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=
     img = ImageEnhance.Color(img).enhance(1.25)
     img = ImageEnhance.Contrast(img).enhance(1.08).convert("RGBA")
     lines = _lines(text, 3 if style == "face" else 2, split_at=5 if style == "face" else 9)
-    if style == "drama":
+    if style == "bubbles":
+        _shade(img, "bottom")
+        _caption2(img, lines, dz)
+        _bubbles(img, quotes[:3], dz)
+    elif style == "drama":
         img = _vignette(ImageEnhance.Brightness(img.convert("RGB")).enhance(0.55)).convert("RGBA")
         f, size = _fit(dz, lines, W - 120, int(H * 0.62), 230)
         _block(img, lines, f, size, dz, W // 2, int(H * 0.52), anchor="mm")
@@ -122,7 +129,7 @@ def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=
             q = quotes[0]
             _comment(img, q["text"], dz, bottom=top - 16, speaker=q.get("speaker") or "配信者", avatar=avatar,
                      partner=partner)
-    _tag(img, dz)
+    _tag(img, dz, tag)
     img.convert("RGB").save(out_path, quality=95)
     return out_path
 
@@ -373,6 +380,51 @@ def _quotes(img, quotes, dz, avatar, partner, bottom):
         img.alpha_composite(ly, (28 + ic.width + 14 - pad, int(y + k * lh - pad - size * 0.05)))
 
 
+def _caption2(img, lines, dz):
+    """Bottom caption: one line → huge; two lines → a smaller context line over a huge payoff line."""
+    W, H = img.size
+    if len(lines) == 1:
+        f, size = _fit(dz, lines, W - 40, int(H * 0.30), 220)
+        _block(img, lines, f, size, dz, W // 2, H - 14, anchor="md")
+        return
+    f2, s2 = _fit(dz, lines[-1:], W - 40, int(H * 0.27), 200)
+    f1, s1 = _fit(dz, lines[:1], W - 80, int(s2 * 0.66), int(s2 * 0.66))
+    _block(img, lines[-1:], f2, s2, dz, W // 2, H - 14, anchor="md")
+    _block(img, lines[:1], f1, s1, dz, W // 2, H - 14 - int(s2 * 1.06), anchor="md")
+
+
+def _bubbles(img, quotes, dz):
+    """Up to three white speech bubbles (lines said in the clip) across the top: right, left, right."""
+    W, H = img.size
+    d0 = ImageDraw.Draw(img)
+    spots = [("r", 22), ("l", 96), ("r", 200)]
+    for k, q in enumerate(q for q in quotes if str(q.get("text", "")).strip()):
+        if k >= len(spots):
+            break
+        rows = [x for x in str(q["text"]).replace("\\n", "\n").split("\n") if x.strip()][:2]
+        size = 58
+        f = _font(dz, size)
+        while size > 34 and max(d0.textlength(r, font=f) for r in rows) > W * 0.40:
+            size -= 2
+            f = _font(dz, size)
+        tw = int(max(d0.textlength(r, font=f) for r in rows))
+        bw, bh = tw + 56, int(size * 1.22 * len(rows) + 40)
+        side, y = spots[k]
+        x = W - bw - 26 if side == "r" else 26
+        card = Image.new("RGBA", (bw + 12, bh + 40), (0, 0, 0, 0))
+        d = ImageDraw.Draw(card)
+        tx = int(bw * (0.28 if side == "r" else 0.72))
+        tail = [(tx - 18, bh - 6), (tx + 18, bh - 6), (tx + (-26 if side == "r" else 26), bh + 30)]
+        d.rounded_rectangle([6, 6, bw + 6, bh + 6], radius=30, fill=(0, 0, 0, 90))   # soft drop
+        d.polygon(tail, fill="#FFFFFF", outline="#111111", width=5)
+        d.rounded_rectangle([0, 0, bw, bh], radius=30, fill="#FFFFFF", outline="#111111", width=5)
+        d.polygon([(tx - 13, bh - 8), (tx + 13, bh - 8), (tx + (-20 if side == "r" else 20), bh + 22)], fill="#FFFFFF")
+        col = q.get("color") or "#111111"
+        for i, r in enumerate(rows):
+            d.text((bw // 2, 20 + int(size * 1.22 * (i + 0.5))), r, font=f, fill=col, anchor="mm")
+        img.alpha_composite(card, (int(x), int(y)))
+
+
 def _comment(img, text, dz, bottom, speaker="配信者", avatar=None, partner=None):
     """A card holding one line said in the clip, with who said it: the streamer's face + her name,
     the partner's tile + name, or the listener icon + 'コメント' for a chat line read aloud."""
@@ -410,18 +462,21 @@ def _comment(img, text, dz, bottom, speaker="配信者", avatar=None, partner=No
     img.alpha_composite(card, (x, y))
 
 
-def _tag(img, dz):
-    """Small channel tag top-left in the accent colour (the series' own mark)."""
+def _tag(img, dz, txt=None):
+    """Small channel tag top-left in the accent colour (the series' own mark). `txt` comes from the
+    package's `thumb_tag` (e.g. 【切り抜き】, which the まじめにヤバシティ guideline requires on thumbnails)."""
     W, H = img.size
-    f = _font(dz, 30)
-    txt = "ろあろああ"
+    size = 30 if not txt else 40
+    txt = txt or "ろあろああ"
+    f = _font(dz, size)
     d = ImageDraw.Draw(img)
     w = int(d.textlength(txt, font=f))
-    d.rounded_rectangle([18, 16, 18 + w + 30, 16 + 46], radius=10, fill=dz["accent"])
-    d.text((18 + 15, 16 + 23), txt, font=f, fill="#FFFFFF", anchor="lm")
+    h = int(size * 1.55)
+    d.rounded_rectangle([18, 16, 18 + w + 30, 16 + h], radius=10, fill=dz["accent"])
+    d.text((18 + 15, 16 + h // 2), txt, font=f, fill="#FFFFFF", anchor="lm")
 
 
-def make_short_cover(src, t, text, st, out_path, avatar=None, seed="", palette=None, font=None, focus=None):
+def make_short_cover(src, t, text, st, out_path, avatar=None, seed="", palette=None, font=None, focus=None, tag=None):
     """Vertical cover for a Short (1080x1920). Owner 2026-11-27: the first version was weak (small
     text, dark frame). Now: the payoff frame zoomed in and brightened so the situation reads at a
     glance, a huge two-line headline on a dark plate across the top (the second line, the payoff,
@@ -455,7 +510,7 @@ def make_short_cover(src, t, text, st, out_path, avatar=None, seed="", palette=N
     _block(img, lines, f, size, dz, W // 2, int(H * 0.05) + int(size * 0.35) + int(size * 1.08 * len(lines)), anchor="md")
     if avatar and os.path.exists(avatar):
         _sticker(img, avatar, dz, right=True, height=H * 0.26, bottom=0.02, inset=0.78)
-    _tag(img, dz)
+    _tag(img, dz, tag)
     img.convert("RGB").save(out_path, quality=92)
     return out_path
 
