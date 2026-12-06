@@ -826,7 +826,7 @@ def render_clip(wd, clip, st, gl, out_path, words):
     if fmt == "short":   # a cold open moves lines to the front: open_line is recomputed from these
         report["lines_out"] = [[round(ln["start"], 2), round(ln["end"], 2), ln["text"], ln.get("speaker")]
                                for ln in lines]
-    if fmt == "short" and not report["open_line"]["ok"]:
+    if fmt == "short" and not report["open_line"]["ok"] and not clip.get("cold_open"):
         print(f"  {clip.get('id')}: 冒頭が弱い（最初の字幕 {report['open_line']['first_at']}秒「{report['open_line']['text']}」）"
               " → 話題がわかる一文から始める（_編集手順.md 冒頭ルール）")
     shutil.rmtree(tmp, ignore_errors=True)   # stage1 is uncompressed audio: hundreds of MB
