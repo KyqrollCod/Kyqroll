@@ -246,8 +246,14 @@ def cmd_qc(a):
                       opening=float((reports.get(c["id"]) or {}).get("opening") or 0.0))
         # qc_allow: {check_name: "reason"} — an editor-reviewed exception (e.g. black_frames from
         # in-game flashbangs / death screens). The check stays in the report as a warning with the reason.
-        allow = {k: str(v) for k, v in (c.get("qc_allow") or {}).items() if k in ("black_frames", "frozen_video")}
+        # subtitle_sync only from 85 %: below that the lines themselves are suspect, not the re-listen.
+        allow = {k: str(v) for k, v in (c.get("qc_allow") or {}).items()
+                 if k in ("black_frames", "frozen_video", "subtitle_sync")}
         for x in r["checks"]:
+            if x["name"] == "subtitle_sync" and x["name"] in allow:
+                m = re.match(r"(\d+)%", x["detail"])
+                if not m or int(m.group(1)) < 85:
+                    continue
             if x["name"] in allow and not x["ok"] and x.get("hard", True):
                 x["hard"] = False
                 x["detail"] += f"（許容: {allow[x['name']]}）"
