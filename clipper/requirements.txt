@@ -8,3 +8,4 @@ pykakasi>=2.2   # qc: kanji read as hiragana when matching telops to speech
 sherpa-onnx>=1.10   # speaker embeddings
 rembg>=2.0   # cutting out stand-in art (optional)
 scipy>=1.10   # synth (BGM/SE)
+janome>=0.5   # build preflight: segment edges must not split a word (morpheme boundaries)
