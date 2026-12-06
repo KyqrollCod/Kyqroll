@@ -490,6 +490,15 @@ def test_pause_inside_kanji_word_never_cuts():
     assert not any(t.endswith(("地", "阪")) for t in texts), texts
 
 
+def test_quotative_tte_stays_with_the_line_before():
+    # 2026-12-06 うらめ c04l: 「食べてたかな?うん。」「っていうぐらい。」— a line started with っ.
+    from clipper.subs import auto_lines
+    ws = [{"word": c, "start": round(i * 0.15, 2), "end": round(i * 0.15 + 0.15, 2)}
+          for i, c in enumerate("食べてたかな?うん。っていうぐらい。もういらない")]
+    lines = auto_lines(ws, 0, 10, 20, {"replace": {}})
+    assert not any(l["text"][:1] in "っんゃゅょー" for l in lines), lines
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
