@@ -109,7 +109,7 @@ def design(st, seed="", font=None, palette=None, style=None):
 
 
 def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=None, focus=None, seed="",
-                   font=None, palette=None, quotes=None, partner=None, tag=None, host=None):
+                   font=None, palette=None, quotes=None, partner=None, tag=None, host=None, zoom=None):
     """style: caption / quotes / face / comment / drama (unset → rotates per stream + clip number).
     quotes: [{"text", "speaker"}] lines said in the clip (for quotes / comment)."""
     style = style if style in STYLES else AUTO_STYLES[_pick("style", seed, len(AUTO_STYLES))]
@@ -122,9 +122,9 @@ def make_thumbnail(src, t, text, st, out_path, sticker=None, style=None, avatar=
     W, H = st["thumbnail"]["size"]
     from PIL import ImageEnhance
     fr = lift_dark(_trim_bars(grab_frame(src, t)))
-    if style == "talk" or focus:
+    if style == "talk" or focus or zoom:
         fx, fy = focus or (0.40, 0.45)                 # zoom in: overlays at the frame edges fall away
-        z = 1.25
+        z = max(1.0, float(zoom or 1.25))      # thumbnail_zoom: more zoom drops more of the edges
         cw, ch = int(fr.width / z), int(fr.height / z)
         x0 = int(min(max(0, fr.width * fx - cw / 2), fr.width - cw))
         y0 = int(min(max(0, fr.height * fy - ch / 2), fr.height - ch))
