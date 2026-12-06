@@ -246,7 +246,7 @@ def speaker_cards(clip, lines, cfg, fmt, st, tmp):
             continue
         color = (cfg.get("speakers") or {}).get(name) or info(name).get("color") or "#FFFFFF"
         png = make_card(icon, color, size, os.path.join(tmp, f"card_{k}.png"),
-                        name=(cfg.get("card") or {}).get("show_name", True) and name or None, st=st)
+                        name=(cfg.get("card") or {}).get("show_name", False) and name or None, st=st)
         res.append((png, spans, (x, y)))
     return res
 
