@@ -455,6 +455,27 @@ def test_qc_flags_rows_starting_mid_word():
     assert not _cuts_phrase("一方的に蹂躙", "できるって")
 
 
+
+def test_pause_never_cuts_before_small_tsu_or_n():
+    # Whisper sometimes leaves a pause inside a word (クソドヤ⏸っちゃった, おも⏸んない). A line must
+    # never start with っ/ん/ゃ…: those characters cannot begin a word.
+    from clipper.subs import auto_lines
+    ws = [{"word": "マジでクソドヤ", "start": 0.0, "end": 1.0}, {"word": "っちゃった最近", "start": 1.8, "end": 2.6},
+          {"word": "おも", "start": 4.0, "end": 4.3}, {"word": "んない話するやつ", "start": 5.0, "end": 6.0}]
+    lines = auto_lines(ws, 0, 7, 16, {"replace": {}})
+    assert not any(l["text"][:1] in "っんゃゅょー" for l in lines), lines
+    assert "".join(l["text"] for l in lines) == "マジでクソドヤっちゃった最近おもんない話するやつ", lines
+
+
+def test_segment_head_drops_word_tail():
+    # A cut that lands inside a word leaves its tail (っちゃった) at the head of the segment, with no
+    # word before it to join: it is dropped, like half a word at the edge.
+    from clipper.subs import auto_lines
+    ws = [{"word": "っちゃった", "start": 0.0, "end": 0.5}, {"word": "最近の話なんやけど", "start": 0.9, "end": 2.0}]
+    lines = auto_lines(ws, 0, 3, 16, {"replace": {}})
+    assert lines and not any(l["text"][:1] in "っんゃゅょー" for l in lines), lines
+    assert "最近の話なんやけど" in "".join(l["text"] for l in lines), lines
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

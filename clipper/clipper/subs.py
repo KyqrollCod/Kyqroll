@@ -10,6 +10,9 @@ def dw(text):
 
 
 PUNCT_BREAK = re.compile(r"[。！？!?…]$")
+# Characters no Japanese word starts with: text after a pause that begins with one of these is the
+# rest of the word before the pause (クソドヤ⏸っちゃった, おも⏸んない), so the pause must not cut there.
+NO_WORD_START = re.compile(r"^[っッんンゃゅょャュョぁぃぅぇぉァィゥェォー]")
 SOFT_BREAK = re.compile(r"[、,，]$")
 
 
@@ -44,9 +47,13 @@ def auto_lines(words, start, end, max_chars, gl, gap_break=0.35, max_lines=2):
     # (「…思ってめ」) is worse than none.
     ws = phrase_atoms([w for w in words if start <= (w["start"] + w["end"]) / 2 <= end and w["word"].strip()])
     ws = [a for w in ws for a in _split_long_atom(w, max_chars)]
+    # The same at the head of a segment: a cut right before っ/ん… lands inside a word, and there is
+    # no previous word to join it to, so the scrap is dropped (「っちゃった」 alone reads as noise).
+    while ws and NO_WORD_START.match(ws[0]["word"].strip()):
+        ws = ws[1:]
     sentences, cur = [], []
     for w in ws:
-        if cur and w["start"] - cur[-1]["end"] > gap_break:
+        if cur and w["start"] - cur[-1]["end"] > gap_break and not NO_WORD_START.match(w["word"].strip()):
             sentences.append(cur)
             cur = []
         cur.append(w)
@@ -316,7 +323,7 @@ def phrase_atoms(ws, pause=0.3):
         t = w["word"]
         n = max(1, len(t))
         a, b = float(w["start"]), float(w["end"])
-        if cur and a - cur[-1][2] > pause:
+        if cur and a - cur[-1][2] > pause and not NO_WORD_START.match(t.strip()):
             runs.append(cur)
             cur = []
         for i, c in enumerate(t):
