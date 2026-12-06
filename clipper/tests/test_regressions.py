@@ -499,6 +499,36 @@ def test_quotative_tte_stays_with_the_line_before():
     assert not any(l["text"][:1] in "っんゃゅょー" for l in lines), lines
 
 
+def test_full_body_art_goes_bust_up():
+    # 2026-12-07 owner: a talk thumbnail without the streamer, text over her face, was rejected.
+    # Official full-body art is cut to head-and-chest; the icon crop sits on the head.
+    from PIL import Image, ImageDraw
+    from clipper.thumb import _bust, _face_box, _is_full_body
+    art = Image.new("RGBA", (300, 1000), (0, 0, 0, 0))
+    d = ImageDraw.Draw(art)
+    d.rectangle([150, 0, 270, 120], fill=(120, 20, 40, 255))        # hat on top, as in real 立ち絵
+    d.ellipse([160, 110, 260, 250], fill=(255, 220, 200, 255))     # face, right of centre
+    d.rectangle([60, 180, 290, 990], fill=(40, 40, 60, 255))       # body + coat
+    assert _is_full_body(art)[0]
+    b = _bust(art)
+    assert b.height < 0.5 * 1000 and b.width == 231, b.size
+    x0, y0, x1, y1 = _face_box(art)
+    assert x1 - x0 == y1 - y0 and y0 < 180 < y1 and x0 < 210 < x1, (x0, y0, x1, y1)
+    sq = Image.new("RGBA", (400, 400), (255, 0, 0, 255))
+    assert not _is_full_body(sq)[0] and _bust(sq) is sq
+
+
+def test_kana_words_never_split_by_budoux():
+    # 2026-12-07 c06l: BudouX cut なんと|なく and おば|あちゃん, so a row read 「なく地元愛…」.
+    from clipper.subs import _breaks, wrap
+    t = "阪神とオリックスぐらいかななんとなく地元愛っちゅうやつですか"
+    rows = wrap(t, 20, 2)
+    assert "".join(rows) == t and not any(r.startswith("なく") for r in rows), rows
+    s = "あの徘徊してるおばあちゃんと同じような感じ"
+    assert not any(s[:i].endswith("おば") for i in _breaks(s)), _breaks(s)
+
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

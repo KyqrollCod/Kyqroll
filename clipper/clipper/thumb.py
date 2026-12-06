@@ -343,11 +343,14 @@ def _vignette(img):
     return Image.composite(img, Image.new("RGB", (W, H), (0, 0, 0)), m)
 
 
-def _sticker(img, art_path, dz, right=True, height=None, bottom=0.10, inset=0.80):
-    """The streamer's art as a cut-out sticker: white outline + soft shadow, big on one side."""
+def _sticker(img, art_path, dz, right=True, height=None, bottom=0.10, inset=0.80, bust=False):
+    """The streamer's art as a cut-out sticker: white outline + soft shadow, big on one side.
+    bust: full-body standing art is cut to head-and-chest first (the face must read)."""
     from PIL import ImageFilter
     W, H = img.size
     art = Image.open(art_path).convert("RGBA")
+    if bust:
+        art = _bust(art)
     r = (height or H * 1.12) / art.height
     art = art.resize((int(art.width * r), int(art.height * r)), Image.LANCZOS)
     a = art.split()[3]
@@ -363,6 +366,37 @@ def _sticker(img, art_path, dz, right=True, height=None, bottom=0.10, inset=0.80
     img.alpha_composite(art, (x, y))
 
 
+def _is_full_body(art):
+    """Official standing art (宣材・立ち絵) is a tall full-body cut-out; avatar stickers are not."""
+    bb = art.split()[3].getbbox() or (0, 0, art.width, art.height)
+    return (bb[3] - bb[1]) > 1.6 * (bb[2] - bb[0]), bb
+
+
+def _bust(art, keep=0.42):
+    """Head-to-chest crop of full-body art, so the face reads at thumbnail size."""
+    full, bb = _is_full_body(art)
+    if not full:
+        return art
+    return art.crop((bb[0], bb[1], bb[2], bb[1] + int((bb[3] - bb[1]) * keep)))
+
+
+def _face_box(art):
+    """Square around the face of full-body art: the alpha mass in the head band picks the centre."""
+    full, bb = _is_full_body(art)
+    if not full:
+        w, h = art.size
+        return (int(w * .15), int(h * .10), int(w * .80), int(h * .75))
+    h = bb[3] - bb[1]
+    side = int(h * 0.17)
+    band = art.split()[3].crop((bb[0], bb[1] + int(h * 0.08), bb[2], bb[1] + int(h * 0.22)))
+    cols = [sum(band.crop((x, 0, x + 1, band.height)).getdata()) for x in range(band.width)]
+    tot = sum(cols) or 1
+    cx = bb[0] + sum(i * v for i, v in enumerate(cols)) / tot
+    top = bb[1] + int(h * 0.07)
+    x0 = int(min(max(0, cx - side / 2), art.width - side))
+    return (x0, top, x0 + side, top + side)
+
+
 def _icon(kind, avatar, label, accent, size, image=None):
     """Square speaker icon: `image` (a face cut from the stream, per quote), else the streamer's face
     from her art, else a coloured tile with an initial: the label, the host's name (package
@@ -374,8 +408,7 @@ def _icon(kind, avatar, label, accent, size, image=None):
         ic = art.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m)).resize((size, size), Image.LANCZOS)
     elif kind == "配信者" and avatar and os.path.exists(avatar):
         art = Image.open(avatar).convert("RGBA")
-        w, h = art.size
-        ic = art.crop((int(w * .15), int(h * .10), int(w * .80), int(h * .75))).resize((size, size), Image.LANCZOS)
+        ic = art.crop(_face_box(art)).resize((size, size), Image.LANCZOS)
         bg = Image.new("RGBA", (size, size), "#D9F3FF")
         bg.alpha_composite(ic)
         ic = bg
@@ -435,9 +468,17 @@ def _talk(img, lines, quotes, dz, avatar, partner):
     m = Image.linear_gradient("L").rotate(90, expand=True).resize((gw, H)).point(lambda v: int(((255 - v) / 255) ** 1.4 * 150))
     img.alpha_composite(Image.merge("RGBA", (*[Image.new("L", m.size, 0)] * 3, m)), (0, 0))
     _shade(img, "bottom")
-    if has_art:
+    full = has_art and _is_full_body(Image.open(avatar).convert("RGBA"))[0]
+    if full:
+        # the stream frame becomes a soft backdrop (its own avatar, clock and overlays would fight the
+        # text and the art), then the official art goes bust-up at the bottom right, face clear of the text
+        from PIL import ImageEnhance
+        bg = ImageEnhance.Brightness(img.convert("RGB").filter(ImageFilter.GaussianBlur(6))).enhance(0.78)
+        img.paste(bg.convert("RGBA"), (0, 0))
+        _sticker(img, avatar, dz, right=True, height=H * 1.0, bottom=0.0, inset=0.88, bust=True)
+    elif has_art:
         _sticker(img, avatar, dz, right=True, height=H * 0.98, bottom=0.08, inset=0.62)
-    text_w = int(W * (0.70 if has_art else 0.94))
+    text_w = int(W * (0.60 if full else 0.70 if has_art else 0.94))
     ctx, punch = (lines[0], lines[-1]) if len(lines) >= 2 else (None, (lines or [""])[0])
     if "『" not in punch:
         punch = "『" + punch + "』"
