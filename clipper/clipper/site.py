@@ -78,6 +78,13 @@ CHANNELS = {
     "majiyaba": {"label": "まじヤバ切り抜き", "sub": "まじめにヤバシティ 非公式切り抜き（@majiyaba-waiwai）",
                  "studio": "UCtiG2pJ3q3EMftujBirxF7w", "color": "#ff9f43", "index": "majiyaba.html",
                  "tasks": "majiyaba_tasks.html", "post": "_まじヤバ"},
+    # 2026-12-06: two new channels (see 切り抜き制作/_V横断 and _椎名唯華 運用方針.md)
+    "vnotsubo": {"label": "Vのツボ", "sub": "VTuber 事務所横断の切り抜き（@vnotsubo）",
+                 "studio": "UC8OUiRssKVDHl8R_i45AWbg", "color": "#2ec4b6", "index": "vnotsubo.html",
+                 "tasks": "vnotsubo_tasks.html", "post": "_V横断"},
+    "shiina": {"label": "椎名唯華 切り抜き帳", "sub": "椎名唯華（にじさんじ）非公式切り抜き（@shiina-kirinukichou）",
+               "studio": "UC0PikVRk6_Gr5IBw7inoTlQ", "color": "#9b7bd8", "index": "shiina.html",
+               "tasks": "shiina_tasks.html", "post": "_椎名唯華"},
 }
 
 NAV_GROUPS = [
@@ -85,6 +92,10 @@ NAV_GROUPS = [
                 ("_運用方針.md", "運用方針")]),
     ("majiyaba", [("majiyaba_tasks.html", "動いているタスク"), ("majiyaba.html", "動画一覧"), ("_まじヤバ/", "投稿の記録"),
                   ("_まじヤバ/運用方針.md", "運用方針")]),
+    ("vnotsubo", [("vnotsubo_tasks.html", "動いているタスク"), ("vnotsubo.html", "動画一覧"),
+                  ("_V横断/運用方針.md", "運用方針")]),
+    ("shiina", [("shiina_tasks.html", "動いているタスク"), ("shiina.html", "動画一覧"),
+                ("_椎名唯華/運用方針.md", "運用方針")]),
     (None, [("music.html", "曲リスト"), ("se.html", "効果音"), ("_編集手順.md", "編集手順")]),
 ]
 
