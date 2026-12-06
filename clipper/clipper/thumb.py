@@ -503,13 +503,15 @@ def _talk(img, lines, quotes, dz, avatar, partner):
     # punchline: as big as fits (one line, or two if it is long)
     pl = [punch] if len(punch) <= 12 else ["『" + x.replace("『", "").replace("』", "") + "』"
                                             for x in _lines(punch.replace("『", "").replace("』", ""), 2, 9)]
-    f, size = _fit(dz, pl, text_w - 20, int(H * 0.40), 230)
+    # with bust-up art the punchline may run across her chest (the face sits higher), as the
+    # reference channels do: bigger words, less dead space on the left
+    f, size = _fit(dz, pl, (int(W * 0.84) if full else text_w) - 20, int(H * 0.40), 230)
     _block(img, pl, f, size, dz, 26, H - 24, anchor="ld")
     top_of_punch = H - 24 - int(size * 1.08 * len(pl))
     # situation plate, top-left (leave the tag corner free)
     y = 82
     if ctx:
-        cs = 54
+        cs = 66 if full else 54
         cf = _font(dz, cs)
         while cs > 32 and _w(cf, ctx) > text_w - 60:
             cs -= 2
@@ -525,18 +527,22 @@ def _talk(img, lines, quotes, dz, avatar, partner):
             if str(q.get("text", "")).strip()][:2]
     if rows:
         room = top_of_punch - 10 - y
-        qs = 64
+        qs = 80 if full else 64
         qf = _font(dz, qs)
-        while qs > 36 and (max(_w(qf, r[0]) for r in rows) > text_w - qs * 1.3 - 40 or qs * 1.3 * len(rows) > room):
+        row_w = int(W * 0.68) if full else text_w
+        while qs > 36 and (max(_w(qf, r[0]) for r in rows) > row_w - qs * 1.3 - 40 or qs * 1.3 * len(rows) > room):
             qs -= 4
             qf = _font(dz, qs)
         lh = int(qs * 1.3)
         y0 = top_of_punch - 10 - lh * len(rows) if room > lh * len(rows) else y
+        if full and room > lh * len(rows):     # no dead band under the plate: rows sit mid-way
+            y0 = y + (room - lh * len(rows)) // 2
         for k, (txt, spk, icon) in enumerate(rows):
             ic = _icon(spk, avatar, partner if spk == "相手" else ("リスナー" if spk == "読み上げ" else ""),
                        dz["accent"], int(qs * 0.95), image=icon)
             img.alpha_composite(ic, (26, int(y0 + k * lh)))
-            ly, pad = _text_layer(txt, qf, qs, {**dz, "outer": None}, fill="#FFFFFF")
+            col = ("#FFFFFF", "#FFE14D")[k % 2] if full else "#FFFFFF"   # rows told apart by colour
+            ly, pad = _text_layer(txt, qf, qs, {**dz, "outer": None}, fill=col)
             img.alpha_composite(ly, (26 + ic.width + 12 - pad, int(y0 + k * lh - pad - qs * 0.08)))
 
 
