@@ -121,6 +121,20 @@ def test_rows_never_break_inside_a_morpheme():
     assert [wrap(o["text"], 8, 2) for o in out] == [["踏んではいけない", "ものに"], ["踏んで", "しまったかも"]], out
 
 
+def test_split_telops_follow_the_words_not_the_length():
+    # 2026-12-07 1127 c06s: 「これはちなみに／マルチでもそうっす」 shared by length switched telops
+    # 0.25 s before the second half was said, and subtitle_sync failed the clip.
+    from clipper.pace import split_to_fit
+    words = ws((0.0, 0.6, "これは"), (0.6, 1.0, "ちなみに"), (2.0, 3.0, "マルチでも"), (3.0, 3.8, "そうっす"))
+    out = split_to_fit([{"start": 0.0, "end": 4.0, "text": "これはちなみに\nマルチでもそうっす"}], 7, 2, words)
+    assert [o["text"] for o in out] == ["これはちなみに", "マルチでもそうっす"], out
+    assert out[0]["end"] == 2.0 and out[1]["start"] == 2.0 and out[1]["end"] == 4.0, out
+    # Words that do not line up with the text (other speech in the window): share by length.
+    noisy = ws((0.0, 4.0, "あ"))
+    out = split_to_fit([{"start": 0.0, "end": 4.0, "text": "これはちなみに\nマルチでもそうっす"}], 7, 2, noisy)
+    assert 1.5 < out[0]["end"] < 2.0, out
+
+
 def test_short_must_open_on_a_sentence_not_a_shout():
     # 2026-12-07 Studio: the five shorts over 43 % stayed all opened on a full sentence a stranger
     # can follow; shouts and silent starts stalled at the 1000-view seed audience.

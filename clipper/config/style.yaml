@@ -214,4 +214,5 @@ qc:
   contact_sheet_every_sec: 3
   min_caption_cover_long: 0.85    # 話している時間のうち字幕が出ている割合（参考チャンネルはほぼ100%）
   min_caption_cover_short: 0.80
+  min_caption_cover_hard: 0.50
   max_quiet_warn_sec: 8.0         # 誰も話さない間がこれより長いと警告

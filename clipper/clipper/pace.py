@@ -309,7 +309,37 @@ def coverage(words, ranges, mp, lines_out, duration):
             "longest_quiet": longest, "quiet_over_8": [q for q in quiet if q[1] > 8.0][:10]}
 
 
-def split_to_fit(lines, max_chars, max_lines=2):
+def _cut_times(parts, s, e, words):
+    """End times for consecutive telops `parts` sharing one line [s, e]: placed where the words
+    actually reach each cut (2026-12-07 1127: sharing by length put 「これはちなみに」 over audio
+    that had moved on, failing subtitle_sync). Falls back to sharing by length when the words
+    do not line up with the text."""
+    from .subs import dw
+    total = [len(_norm(p)) for p in parts]
+    times = []
+    for w in words or ():
+        if w["start"] >= s - 0.3 and w["end"] <= e + 0.3:
+            n = _norm(w.get("word", ""))
+            times += [w["start"] + (w["end"] - w["start"]) * k / len(n) for k in range(len(n))]
+    n = sum(total)
+    cuts = []
+    if times and n and 0.6 <= len(times) / n <= 1.6:
+        acc, last = 0, s
+        for k in range(len(parts) - 1):
+            acc += total[k]
+            t = times[min(len(times) - 1, round(acc * len(times) / n))]
+            t = min(max(t, last + 0.3), e - 0.3 * (len(parts) - 1 - k))
+            cuts.append(round(t, 3))
+            last = t
+    else:
+        tot, t = sum(dw(p) for p in parts) or 1, s
+        for p in parts[:-1]:
+            t = round(t + (e - s) * dw(p) / tot, 3)
+            cuts.append(t)
+    return cuts + [e]
+
+
+def split_to_fit(lines, max_chars, max_lines=2, words=None):
     """C (bigger telops): a line that no longer fits max_lines rows of max_chars becomes several
     consecutive lines, cut at natural breaks (punctuation, phrase ends), with the time shared by
     length. An editor's explicit row break is dropped only when the line has to be split."""
@@ -329,10 +359,10 @@ def split_to_fit(lines, max_chars, max_lines=2):
             # row on its own if it is still too wide.
             rows = [r.strip() for r in text.split("\n") if r.strip()]
             s, e = float(ln["start"]), float(ln["end"])
-            tot, t = sum(dw(r) for r in rows), s
-            for k, r in enumerate(rows):
-                nxt = e if k == len(rows) - 1 else round(t + (e - s) * dw(r) / tot, 3)
-                out += split_to_fit([{**ln, "text": r, "start": round(t, 3), "end": nxt}], max_chars, max_lines)
+            t = s
+            for r, nxt in zip(rows, _cut_times(rows, s, e, words)):
+                out += split_to_fit([{**ln, "text": r, "start": round(t, 3), "end": nxt}], max_chars, max_lines,
+                                    words)
                 t = nxt
             continue
         brk = sorted(set(c for c in _breaks(flat) if 0 < c < len(flat)))
@@ -354,10 +384,8 @@ def split_to_fit(lines, max_chars, max_lines=2):
             out.append(ln)
             continue
         s, e = float(ln["start"]), float(ln["end"])
-        tot = sum(dw(p) for p in pieces)
         t = s
-        for k, p in enumerate(pieces):
-            nxt = e if k == len(pieces) - 1 else round(t + (e - s) * dw(p) / tot, 3)
+        for p, nxt in zip(pieces, _cut_times(pieces, s, e, words)):
             out.append({**ln, "text": p, "start": round(t, 3), "end": nxt})
             t = nxt
     return out

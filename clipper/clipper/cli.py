@@ -263,8 +263,14 @@ def cmd_qc(a):
         if cc:   # 分析と改善.md §7 A/B: every word captioned, no long stretch without talk
             fmt_ = c.get("format", "short")
             need_ = float(st["qc"].get(f"min_caption_cover_{fmt_}", 0.85 if fmt_ == "long" else 0.8))
-            r["checks"].append({"name": "caption_coverage", "ok": cc["ratio"] >= need_, "hard": True,
-                                "detail": f"話している{cc['speech']:.0f}秒のうち字幕 {cc['ratio']:.0%}（{need_:.0%}以上）"})
+            # The transcript also hears game voices and teammates' mics: below the target is a
+            # warning with the draft to proofread; only far below is a fail.
+            floor_ = float(st["qc"].get("min_caption_cover_hard", 0.5))
+            nd = int((reports.get(c["id"]) or {}).get("fill_draft") or 0)
+            r["checks"].append({"name": "caption_coverage", "ok": cc["ratio"] >= need_, "hard": cc["ratio"] < floor_,
+                                "detail": f"話している{cc['speech']:.0f}秒のうち字幕 {cc['ratio']:.0%}（目標{need_:.0%}・"
+                                          f"{floor_:.0%}未満は不合格）"
+                                          + (f" 足りない発話の下書き {nd}行: out/{c['id']}_fill.txt" if nd else "")})
             mq = float(st["qc"].get("max_quiet_warn_sec", 8.0))
             r["checks"].append({"name": "quiet_stretch", "ok": cc["longest_quiet"] <= mq, "hard": False,
                                 "detail": f"誰も話さない最長 {cc['longest_quiet']:.1f}秒（{mq:.0f}秒以下）"

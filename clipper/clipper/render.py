@@ -100,17 +100,24 @@ def _zoomed(label_in, W, H, zooms, label_out, focus=(0.5, 0.5)):
 
 
 def build_clip_lines(clip, words, gl, st, fmt):
-    """Subtitle lines in source time: the spec's own (proofread) lines, plus auto lines for the
-    speech they leave uncaptioned (reference channels caption every word; `subs_fill: false`
-    keeps the hand lines alone), else all auto."""
+    """Subtitle lines in source time: the spec's own (proofread) lines, else all auto.
+
+    The speech the hand lines leave uncaptioned is filled from the transcript into a proofreading
+    draft (clip["_fill_draft"] → out/<id>_fill.txt). Only `subs_fill: true` burns those lines in:
+    2026-12-07 the 1127 rebuild showed raw ASR fills on screen (「わりなんだそう」「絵の裏うわ」)
+    and they failed subtitle_sync, so the editor proofreads them into the script instead."""
     sc = st[fmt]["subs"]
     # Per segment: a line built across a cut would carry words from the part that was removed.
     spans = clip.get("segments") or [[clip["start"], clip["end"]]]
     if clip.get("subs") is not None:
-        if not clip.get("subs_fill", True) or not words:
+        if not words or clip.get("subs_fill") is False:
             return clip["subs"]
         from .pace import fill_lines
-        return fill_lines(clip["subs"], words, spans, sc["max_chars_per_line"], gl)
+        filled = fill_lines(clip["subs"], words, spans, sc["max_chars_per_line"], gl)
+        if clip.get("subs_fill") is True:
+            return filled
+        clip["_fill_draft"] = [ln for ln in filled if ln.get("_fill")]
+        return clip["subs"]
     out = []
     for a, b in spans:
         out += auto_lines(words, float(a), float(b), sc["max_chars_per_line"], gl)
@@ -378,7 +385,8 @@ def render_clip(wd, clip, st, gl, out_path, words):
 
     lines = []
     sc_ = cfg["subs"]
-    for ln in split_to_fit(build_clip_lines(clip, words, gl, st, fmt), sc_["max_chars_per_line"], sc_.get("max_lines", 2)):
+    for ln in split_to_fit(build_clip_lines(clip, words, gl, st, fmt), sc_["max_chars_per_line"], sc_.get("max_lines", 2),
+                           words):
         sp = mp.span(float(ln["start"]), float(ln["end"]))
         if sp:
             lines.append({**ln, "start": sp[0], "end": sp[1]})
@@ -792,6 +800,12 @@ def render_clip(wd, clip, st, gl, out_path, words):
     # Auto-filled lines are raw ASR: list them for the editor to proofread into the script.
     fills = [ln for ln in lines if ln.get("_fill")]
     report["filled_lines"] = len(fills)
+    if not fills:   # draft only: source-time lines placed at their output time for the editor
+        for ln in clip.get("_fill_draft") or []:
+            t = mp.to_out(float(ln["start"]))
+            if t is not None:
+                fills.append({**ln, "start": t})
+    report["fill_draft"] = len(fills) - report["filled_lines"] if not report["filled_lines"] else 0
     if fills:
         with open(os.path.splitext(out_path)[0] + "_fill.txt", "w", encoding="utf-8") as f:
             f.write("# 台本にない発話を自動で字幕にした行（文字起こしそのまま）。誤りは台本に正しく書き足す。\n"
