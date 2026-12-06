@@ -3,7 +3,7 @@ import os
 import re
 
 from .common import media_info, need, run
-from .subs import dw, is_note
+from .subs import GLYPH, dw, is_note, rw
 
 
 def _parse_intervals(err, kind):
@@ -156,7 +156,7 @@ def check(path, fmt, st, ass_path=None, sheet_path=None, asr_model=None, opening
         long_rows = []
         for m in re.finditer(r"^Dialogue: 2,[^,]*,[^,]*,SubInner,[^,]*,\d+,\d+,\d+,,(.*)$", txt, re.M):
             body = re.sub(r"\{[^}]*\}", "", m.group(1))
-            long_rows += [r for r in body.split("\\N") if dw(r) > limit]
+            long_rows += [r for r in body.split("\\N") if rw(r) > limit]
         add("subtitle_line_length", not long_rows, f"{len(long_rows)}行が{limit}字超 {long_rows[:3]}")
         # Owner 2026-12-06: never break a word between rows or between subtitles (「皆さんこん／にちは」).
         # Fails when a row starts with a character no word starts with; suspected phrase cuts (BudouX,
@@ -193,7 +193,7 @@ def check(path, fmt, st, ass_path=None, sheet_path=None, asr_model=None, opening
                 fs = sizes[style_] * (max(scales) / 100 if scales else 1.0)
                 hgt = len(rows) * fs * 1.15
                 bottom = y if style_ == "SubInner" else (y + hgt if style_ == "Hook" else y + hgt / 2)
-                half_w = max(dw(r) for r in rows) * fs / 2
+                half_w = max(dw(r) for r in rows) * fs * GLYPH / 2   # real glyph width, not the font size
                 if bottom > limit_y:
                     off.append(f"{style_}『{body[:10]}』下端{bottom:.0f}px")
                 if bottom > H * 0.55 and x + half_w > limit_x:
