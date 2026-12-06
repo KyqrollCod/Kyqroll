@@ -123,7 +123,7 @@ def enroll(name, src, start=0.0, dur=600.0, color=None, icon=None, note=None):
         src, start = fetch_audio(src, start, dur), 0.0
     _, E = windows(src, start, dur)
     V = main_voice(E)
-    if len(V) < 60:
+    if len(V) < 40:   # 40 windows ≈ 30 s of clean speech; CAM++ held 97% with ~80
         raise ValueError(f"{name}: 声の区間が少なすぎます（{len(V)}窓）。別の配信・区間で登録してください")
     os.makedirs(BANK, exist_ok=True)
     old = exemplars(name)
