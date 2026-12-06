@@ -40,7 +40,10 @@ def auto_lines(words, start, end, max_chars, gl, gap_break=0.35, max_lines=2):
     word, into events that are guaranteed to wrap into max_lines rows of max_chars, and
     orphan scraps (1-2 chars, usually a word whose timestamp straddles a pause) are merged
     into the neighbouring event."""
-    ws = [w for w in words if w["end"] > start and w["start"] < end and w["word"].strip()]
+    # A word cut off by the segment edge (its middle outside) is dropped: half a word on screen
+    # (「…思ってめ」) is worse than none.
+    ws = phrase_atoms([w for w in words if start <= (w["start"] + w["end"]) / 2 <= end and w["word"].strip()])
+    ws = [a for w in ws for a in _split_long_atom(w, max_chars)]
     sentences, cur = [], []
     for w in ws:
         if cur and w["start"] - cur[-1]["end"] > gap_break:
@@ -278,14 +281,103 @@ def display_rules(out, start, end):
     return out
 
 
+def _phrases(text):
+    """Japanese phrase chunks (文節-like) from BudouX; None when BudouX is not installed."""
+    global _BUDOUX
+    if _BUDOUX is None:
+        try:
+            import budoux
+            _BUDOUX = budoux.load_default_japanese_parser()
+        except Exception:
+            _BUDOUX = False
+    if not _BUDOUX or not text:
+        return None
+    return _BUDOUX.parse(text)
+
+
+_BUDOUX = None
+
+
+def phrase_atoms(ws, pause=0.3):
+    """Merge ASR word tokens into phrase-sized atoms with times.
+
+    Whisper's Japanese "words" are sub-word pieces (確 / かにえ, さっきさ / っき); packing them
+    directly splits words between subtitles. Each character gets a time interpolated inside its
+    token, the joined text is cut into BudouX phrases, and every phrase becomes one atom whose
+    start/end are those of its first/last character. A phrase that spans a long pause is still one
+    atom unless the gap is a clear pause (> `pause` s between tokens): there the speaker stopped,
+    so the text is cut into phrases on each side separately (「嘘でしょ」⏸「国士無双…」)."""
+    if not ws:
+        return ws
+    if _phrases("あ") is None:
+        return ws
+    runs, cur = [], []   # each run: [(char, start, end)], split at clear pauses
+    for w in ws:
+        t = w["word"]
+        n = max(1, len(t))
+        a, b = float(w["start"]), float(w["end"])
+        if cur and a - cur[-1][2] > pause:
+            runs.append(cur)
+            cur = []
+        for i, c in enumerate(t):
+            cur.append((c, a + (b - a) * i / n, a + (b - a) * (i + 1) / n))
+    if cur:
+        runs.append(cur)
+    out = []
+    for chars in runs:
+        parts = _phrases("".join(c for c, _, _ in chars)) or ["".join(c for c, _, _ in chars)]
+        pos = 0
+        for ph in parts:
+            seg = chars[pos:pos + len(ph)]
+            pos += len(ph)
+            if seg:
+                out.append({"word": "".join(c for c, _, _ in seg), "start": round(seg[0][1], 3),
+                            "end": round(seg[-1][2], 3)})
+        if pos < len(chars):   # safety: never drop text
+            seg = chars[pos:]
+            out.append({"word": "".join(c for c, _, _ in seg), "start": round(seg[0][1], 3), "end": round(seg[-1][2], 3)})
+    return out
+
+
+def _split_long_atom(w, max_chars):
+    """An atom wider than one subtitle row cannot be wrapped at a phrase boundary; cut it at the
+    particle/kana heuristic nearest the middle (times proportional), recursively."""
+    t = w["word"]
+    if dw(t) <= max_chars or len(t) < 4:
+        return [w]
+    cands = [c for c in _breaks_heuristic(t) if 2 <= c <= len(t) - 2]
+    if not cands:
+        return [w]
+    mid = len(t) / 2
+    c = min(cands, key=lambda k: abs(k - mid))
+    a, b = float(w["start"]), float(w["end"])
+    m = a + (b - a) * c / len(t)
+    return (_split_long_atom({"word": t[:c], "start": a, "end": round(m, 3)}, max_chars)
+            + _split_long_atom({"word": t[c:], "start": round(m, 3), "end": b}, max_chars))
+
+
 HIRA = re.compile(r"[ぁ-ゖ]")
 NO_LINE_START = set("ー〜～、。！？!?…）」』ゃゅょっャュョッぁぃぅぇぉ・")
 PUNCT_END = set("、。！？!?…）」』・→ 　")
 
 
 def _breaks(text):
-    """Positions where a line may start: after punctuation, or where hiragana (a particle or
-    an inflection) gives way to kanji/katakana/latin (the start of the next word)."""
+    """Positions where a line may start: phrase boundaries (BudouX) and after punctuation.
+    Without BudouX: after punctuation, or where hiragana gives way to kanji/katakana/latin."""
+    parts = _phrases(text)
+    if parts:
+        out, pos = set(), 0
+        for ph in parts[:-1]:
+            pos += len(ph)
+            out.add(pos)
+        for i in range(1, len(text)):
+            if text[i - 1] in PUNCT_END:
+                out.add(i)
+        return sorted(i for i in out if 0 < i < len(text) and text[i] not in NO_LINE_START)
+    return _breaks_heuristic(text)
+
+
+def _breaks_heuristic(text):
     out = []
     for i in range(1, len(text)):
         prev, cur = text[i - 1], text[i]
@@ -293,7 +385,15 @@ def _breaks(text):
             continue
         if prev in PUNCT_END or (HIRA.match(prev) and not HIRA.match(cur)):
             out.append(i)
+        # script change between two words of a compound: 国士無双|テンパイ, テンパイ|即リーチ
+        elif i >= 2 and ((KANJI.match(prev) and KANJI.match(text[i - 2]) and KATA.match(cur))
+                         or (KATA.match(prev) and KATA.match(text[i - 2]) and KANJI.match(cur))):
+            out.append(i)
     return out
+
+
+KANJI = re.compile(r"[一-鿿々]")
+KATA = re.compile(r"[ァ-ヺ]")
 
 
 def wrap(text, max_chars, max_lines):
@@ -313,8 +413,17 @@ def wrap(text, max_chars, max_lines):
         good = [c for c in brks if dw(rest[c:].strip()) <= max_chars * rows_left]
         if good:
             cut = min(good, key=lambda c: abs(dw(rest[:c]) - target))
+        elif [c for c in _breaks_heuristic(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars
+              and dw(rest[c:].strip()) <= max_chars * rows_left]:
+            # no phrase boundary lets the rows fit (one long BudouX phrase): a particle/kana break
+            # inside it that fits beats a row that runs over the width
+            cut = min((c for c in _breaks_heuristic(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars
+                       and dw(rest[c:].strip()) <= max_chars * rows_left), key=lambda c: abs(dw(rest[:c]) - target))
         elif brks:                       # rest will overflow anyway: at least don't split a word
             cut = max(brks)
+        elif [c for c in _breaks_heuristic(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars]:
+            # one phrase wider than a row: fall back to the particle/kana heuristic inside it
+            cut = max(c for c in _breaks_heuristic(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars)
         else:                            # no break at all: hard cut at the width limit
             cut, acc = 0, 0.0
             while cut < len(rest) and acc + dw(rest[cut]) <= max_chars:
@@ -390,6 +499,11 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
     else:
         lb = cfg["label"]
         doc.append(_style("Label", tel, lb["font_size"], lb["color"], lb["outline_color"], lb["outline"], 7))
+    if clip.get("_chapters"):
+        ch = {**_CHAPTER_DEFAULT, **(cfg.get("chapter") or {})}
+        doc.append(_style("Chapter", tel, ch["font_size"], ch["color"], ch["outline_color"], ch["outline"], 9))
+        doc.append(_style("Eyecatch", imp, ch["eyecatch_size"], ch["eyecatch_color"], ch["eyecatch_outline_color"],
+                          ch["eyecatch_outline"], 5))
     doc.append("\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
 
     cx = W // 2
@@ -423,6 +537,8 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
     elif clip.get("label"):
         lb = cfg["label"]
         doc.append(_event(5, 0, duration, "Label", f"{{\\pos({lb['x']},{lb['y']})}}{_esc(clip['label'])}"))
+    if clip.get("_chapters"):
+        doc += chapter_events(clip["_chapters"], duration, cfg, W, H)
 
     from .render import card_slot, card_speakers
     carded = card_speakers(clip) if (cfg.get("card") or {}).get("enabled", True) else {}
@@ -472,3 +588,116 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
         doc.append(_event(2, ln["start"], ln["end"], "SubInner",
                           f"{{{pos}{pop}\\1c{ass_color(fill)}}}{body}"))
     return "".join(doc)
+
+
+def mid_word_breaks(lines):
+    """Subtitle breaks that fall inside a phrase: between two consecutive events, or at a row
+    break inside one. Returns [(before, after)] snippets for the QC report (owner 2026-12-06)."""
+    bad = []
+    texts = [l.replace("\\N", "\n") for l in lines]
+    for i, t in enumerate(texts):
+        rows = [r for r in t.split("\n") if r]
+        for a, b in zip(rows, rows[1:]):
+            if _cuts_phrase(a, b):
+                bad.append((a[-6:], b[:6]))
+        if i + 1 < len(texts):
+            a, b = t.replace("\n", ""), texts[i + 1].replace("\n", "")
+            if a and b and not PUNCT_BREAK.search(a) and _cuts_phrase(a, b):
+                bad.append((a[-6:], b[:6]))
+    return bad
+
+
+def _cuts_phrase(a, b):
+    a, b = a.rstrip(), b.lstrip()
+    if not a or not b or a[-1] in PUNCT_END or b[0] in "「『（(":
+        return False
+    if HIRA.match(a[-1]) and not HIRA.match(b[0]):
+        return False   # hiragana → kanji/katakana is where the next word starts
+    joined = a[-12:] + b[:12]
+    parts = _phrases(joined)
+    if not parts:
+        return False
+    k, pos = len(a[-12:]), 0
+    for ph in parts:
+        start, pos = pos, pos + len(ph)
+        if pos == k:
+            return False
+        if pos > k:
+            lp, rp = joined[start:k], joined[k:pos]
+            # A whole word on each side is fine (蹂躙／できる, ハイジャック／ハイジャック); a cut that
+            # leaves a 1-2 character scrap of a word is the defect (確／かに, こん／にちは, こ／れで).
+            kanji = lambda c: "一" <= c <= "鿿"
+            if len(lp) >= 2 and all(kanji(c) for c in lp) and (HIRA.match(rp[0]) or kanji(rp[0])):
+                return False   # a kanji word, then its verb/particle or the next kanji word
+            if len(lp) >= 3 and rp[0] in "のがにをでとはもへやか":
+                return False   # a row may start with a particle (してもない／のに, 似すぎる／がゆえに)
+            return min(len(lp), len(rp)) <= 2
+    return False
+
+
+_CHAPTER_DEFAULT = {
+    "font_size": 50, "color": "#FFFFFF", "outline_color": "#000000", "outline": 6,
+    "plate_color": "#E8432E", "x_margin": 40, "y": 34,
+    "eyecatch_size": 120, "eyecatch_color": "#FFE14D", "eyecatch_outline_color": "#1A1A1A", "eyecatch_outline": 12,
+    "eyecatch_sec": 1.8, "eyecatch_band": "#000000",
+}
+
+
+def chapter_events(chapters, duration, cfg, W, H):
+    """Topic heading (top-right, stays for the whole chapter, slides in) and an eye-catch card at
+    each chapter start: a dark band across the middle with the chapter title, ~1.8 s, audio runs on.
+    Reference: kirinuki_001 / V好き一般人 put the scene title on screen and in the description."""
+    ch = {**_CHAPTER_DEFAULT, **(cfg.get("chapter") or {})}
+    out = []
+    xr, y = W - ch["x_margin"], ch["y"]
+    plate = ass_color(ch["plate_color"])
+    for i, c in enumerate(chapters):
+        a = c["out"]
+        b = chapters[i + 1]["out"] if i + 1 < len(chapters) else duration
+        if b - a < 1.0:
+            continue
+        title = _esc(c["title"])
+        tw = int(dw(c["title"]) * ch["font_size"] + 40)
+        # plate behind the heading (a rounded-less box is enough at this size)
+        out.append(_event(6, a, b, "Chapter",
+                          f"{{\\an9\\p1\\bord0\\shad0\\1c{plate}\\1a&H18&"
+                          f"\\move({xr + 14 + tw},{y - 10},{xr + 14},{y - 10},0,220)}}"
+                          f"m 0 0 l {tw} 0 l {tw} {ch['font_size'] + 22} l 0 {ch['font_size'] + 22}{{\\p0}}"))
+        out.append(_event(7, a, b, "Chapter",
+                          f"{{\\an9\\move({xr + tw},{y},{xr - 6},{y},0,220)}}{title}"))
+        if c.get("eyecatch") and b - a >= 4.0:
+            e = min(b, a + float(ch["eyecatch_sec"]))
+            band_h = int(ch["eyecatch_size"] * 2.1)
+            by = H // 2 - band_h // 2
+            out.append(_event(8, a, e, "Chapter",
+                              f"{{\\an7\\pos(0,{by})\\p1\\bord0\\shad0\\1c{ass_color(ch['eyecatch_band'])}\\1a&H38&"
+                              f"\\fad(120,220)}}m 0 0 l {W} 0 l {W} {band_h} l 0 {band_h}{{\\p0}}"))
+            out.append(_event(9, a, e, "Eyecatch",
+                              f"{{\\an5\\pos({W // 2},{H // 2})\\fad(120,220)\\fscx80\\fscy80"
+                              f"\\t(0,160,\\fscx100\\fscy100)}}{title}"))
+    return out
+
+
+def chapter_description(chapters, opening=0.0, min_gap=10.0):
+    """YouTube description timestamps. YouTube needs 0:00 first, 3+ entries, each 10 s or longer;
+    returns [] when that cannot be met (better no list than a broken one)."""
+    rows = []
+    for c in chapters or []:
+        t = float(c["out"]) + float(opening or 0)
+        if rows and t - rows[-1][0] < min_gap:
+            continue
+        rows.append([t, c["title"]])
+    if not rows:
+        return []
+    if rows[0][0] > 0.5:
+        if rows[0][0] < min_gap:
+            rows[0][0] = 0.0
+        else:
+            rows.insert(0, [0.0, "ダイジェスト"])
+    if len(rows) < 3:
+        return []
+
+    def ts(t):
+        t = int(t)
+        return f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
+    return [f"{ts(t)} {title}" for t, title in rows]

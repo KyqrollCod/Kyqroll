@@ -182,7 +182,7 @@ def cmd_render(a):
                                             font=c.get("thumbnail_font"), palette=c.get("thumbnail_palette"),
                                             quotes=c.get("thumbnail_quotes") or thumb_quotes(c),
                                             partner=c.get("partner_name") or pkg.get("partner_name"),
-                                            tag=pkg.get("thumb_tag"))
+                                            tag=pkg.get("thumb_tag"), host=pkg.get("streamer") or pkg.get("host"))
         reports.append(r)
         print(f"  {r['id']}: {r['duration']}s ({r['segments']} segments, -{r['removed_sec']}s) -> {out}")
     _merge_json(os.path.join(out_dir, "render.json"), reports, lambda r: r["id"])
@@ -244,6 +244,14 @@ def cmd_qc(a):
             r = check(path, c.get("format", "short"), st, ass,
                       os.path.join(out_dir, f"{c['id']}_sheet.png"), getattr(a, "asr", None),
                       opening=float((reports.get(c["id"]) or {}).get("opening") or 0.0))
+        # qc_allow: {check_name: "reason"} — an editor-reviewed exception (e.g. black_frames from
+        # in-game flashbangs / death screens). The check stays in the report as a warning with the reason.
+        allow = {k: str(v) for k, v in (c.get("qc_allow") or {}).items() if k in ("black_frames", "frozen_video")}
+        for x in r["checks"]:
+            if x["name"] in allow and not x["ok"] and x.get("hard", True):
+                x["hard"] = False
+                x["detail"] += f"（許容: {allow[x['name']]}）"
+        r["pass"] = all(x["ok"] or not x.get("hard", True) for x in r["checks"])
         gmr = (reports.get(c["id"]) or {}).get("game_music") or {}
         if gmr:   # strict BGM overlap: our BGM must not have played over the game's own music
             off = gmr.get("mode") == "off"

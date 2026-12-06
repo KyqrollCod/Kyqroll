@@ -429,6 +429,32 @@ def test_auto_subs_never_cross_a_cut():
     assert all(0.0 <= ln["start"] < 2.0 or 6.0 <= ln["start"] < 8.0 for ln in lines), lines
 
 
+def test_auto_subs_never_split_a_word():
+    # 2026-12-06 owner: 「皆さんこん／にちは」「確／かにえ」「中／指」 all over an auto-subtitled long video.
+    # Whisper gives sub-word tokens; subtitles must be packed from whole phrases.
+    from clipper.subs import auto_lines, wrap, _breaks
+    if not _breaks("皆さんこんにちは") or 3 not in _breaks("皆さんこんにちは"):
+        return   # BudouX not installed: the heuristic fallback is covered by older tests
+    toks = ["皆さんこん", "にちは今日", "は中", "指を立て", "ますが中", "指は立てません確", "かに"]
+    words, t = [], 0.0
+    for tk in toks:
+        words.append({"start": t, "end": t + 0.1 * len(tk), "word": tk})
+        t += 0.1 * len(tk) + 0.02
+    lines = auto_lines(words, 0.0, t + 1, 8, {"replace": {}})
+    for a, b in zip(lines, lines[1:]):
+        assert not (a["text"].endswith("こん") and b["text"].startswith("にち")), lines
+        assert not (a["text"].endswith("中") and b["text"].startswith("指")), lines
+        assert not (a["text"].endswith("確") and b["text"].startswith("か")), lines
+    assert "".join(l["text"] for l in lines) == "".join(toks), lines
+    assert wrap("立体感があるのよねめっちゃいいんだよねこれで", 12, 2)[1][:1] != "れ"
+
+
+def test_qc_flags_rows_starting_mid_word():
+    from clipper.subs import _cuts_phrase
+    assert _cuts_phrase("皆さんこん", "にちは")
+    assert not _cuts_phrase("一方的に蹂躙", "できるって")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

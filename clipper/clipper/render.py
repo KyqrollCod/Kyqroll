@@ -359,6 +359,17 @@ def render_clip(wd, clip, st, gl, out_path, words):
                       "out_end": min(dur, o + float(z.get("dur", 1.5))),
                       "style": z.get("style", "punch"), "focus": z.get("focus")})
 
+    # Chapters (owner 2026-12-06: 「今何の話をしてるのか」 — a heading for each topic, an eye-catch
+    # between topics, and timestamps in the description). `chapters: [{at: <source sec>, title}]`.
+    chapters = []
+    for c in clip.get("chapters") or []:
+        o = mp.to_out_clamped(float(c["at"]))
+        if o < dur - 3 and str(c.get("title") or "").strip():
+            chapters.append({"out": round(o, 2), "title": str(c["title"]).strip(),
+                             "eyecatch": bool(c.get("eyecatch", clip.get("eyecatch", True)))})
+    chapters.sort(key=lambda c: c["out"])
+    clip = {**clip, "_chapters": chapters}
+
     tmp = tempfile.mkdtemp(prefix="clip_")
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     ass_path = os.path.splitext(out_path)[0] + ".ass"   # kept next to the MP4: qc reads it
@@ -720,6 +731,7 @@ def render_clip(wd, clip, st, gl, out_path, words):
 
     report = {"id": clip.get("id"), "format": fmt, "layout": layout, "out": out_path, "game_music": game_music,
               "duration": round(dur, 2), "segments": len(ranges),
+              "chapters": [{"out": c["out"], "title": c["title"]} for c in clip.get("_chapters") or []],
               "removed_sec": round(float(clip["end"]) - float(clip["start"]) - dur, 2),
               "lines": len(lines), "fps": fps}
     report["ass"] = ass_path

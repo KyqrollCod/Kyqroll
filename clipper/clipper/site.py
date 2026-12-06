@@ -257,6 +257,11 @@ def clip_rows(wd):
     if os.path.exists(qp):
         for r in load_json(qp):
             qc[os.path.splitext(os.path.basename(r["file"]))[0]] = r
+    rendered = {}
+    rp = os.path.join(out, "render.json")
+    if os.path.exists(rp):
+        for r in load_json(rp):
+            rendered[r.get("id")] = r
     rows = []
     for c in spec.get("clips", []):
         cid, fmt = c["id"], c.get("format", "short")
@@ -270,7 +275,7 @@ def clip_rows(wd):
         # A clip may override the package tags (a stream with two games: tag only the clip's game).
         tags = c.get("hashtags") or pkg.get("hashtags_short" if fmt == "short" else "hashtags_long", "")
         rows.append({
-            "id": cid, "format": fmt, "title": c.get("title") or "", "desc": c.get("description") or "",
+            "id": cid, "format": fmt, "title": c.get("title") or "", "desc": _with_chapters(c.get("description") or "", rendered.get(cid)),
             "credit": credit(pkg) if pkg else "", "tags": tags, "dur": dur, "qc": qc.get(cid),
             "mp4": f"out/{cid}.mp4" if os.path.exists(mp4) else None,
             "thumb": f"out/{cid}_thumb.jpg" if os.path.exists(os.path.join(out, f"{cid}_thumb.jpg")) else None,
@@ -451,6 +456,10 @@ def write_ready(wd):
     mp = os.path.join(wd, "meta.json")
     meta = _lj(mp) if os.path.exists(mp) else {}
     out = os.path.join(wd, "out")
+    rel = related_longs(spec.get("clips") or [], {r["id"] for r in rows})
+    pairs = {}
+    for sid, lid in rel.items():
+        pairs.setdefault(lid, []).append(sid)
     data = {
         "stream_title": meta.get("title"), "stream_date": meta.get("upload_date"),
         "source_url": pkg.get("source_url") or meta.get("webpage_url"),
@@ -463,7 +472,9 @@ def write_ready(wd):
             "thumbnail": os.path.join(out, f"{r['id']}_thumb.jpg") if r["thumb"] else None,
             "cover": (lambda p: p if os.path.exists(p) else None)(os.path.join(out, f"{r['id']}_cover.jpg")),
             "title": r["title"], "description": r["desc"], "hashtags": r["tags"], "credit": r["credit"], "collab": r.get("collab"),
+            "related_long": rel.get(r["id"]),
         } for r in rows],
+        "pairs": pairs,
     }
     with open(os.path.join(out, "ready.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
@@ -860,3 +871,36 @@ def refresh(wd):
         write_index(os.path.dirname(os.path.abspath(wd)))
     except Exception as e:  # noqa: BLE001
         print(f"  ページの更新に失敗（処理は続行）: {e}")
+
+
+def _with_chapters(desc, report):
+    """Description + the chapter timestamps of the rendered video (owner 2026-12-06)."""
+    from .subs import chapter_description
+    rows = chapter_description((report or {}).get("chapters"), (report or {}).get("opening", 0.0))
+    if not rows or "0:00" in desc:
+        return desc
+    return (desc.rstrip() + "\n\n▼目次\n" + "\n".join(rows)).strip()
+
+
+def related_longs(clips, ids=None):
+    """Short id -> the long video that contains its scene (owner 2026-12-06: Shorts feed the long
+    video). `related_long: cNNl` on a short wins; otherwise the long whose kept ranges overlap the
+    short's span the most (at least a third of the short)."""
+    longs = [c for c in clips if c.get("format") == "long" and (ids is None or c["id"] in ids)]
+    out = {}
+    for c in clips:
+        if c.get("format") != "short" or (ids is not None and c["id"] not in ids):
+            continue
+        if c.get("related_long"):
+            out[c["id"]] = str(c["related_long"])
+            continue
+        a, b = float(c["start"]), float(c["end"])
+        best, score = None, 0.0
+        for L in longs:
+            spans = L.get("segments") or [[L["start"], L["end"]]]
+            ov = sum(max(0.0, min(b, float(y)) - max(a, float(x))) for x, y in spans)
+            if ov > score:
+                best, score = L["id"], ov
+        if best and score >= (b - a) / 3:
+            out[c["id"]] = best
+    return out

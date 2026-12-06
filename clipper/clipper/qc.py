@@ -158,6 +158,24 @@ def check(path, fmt, st, ass_path=None, sheet_path=None, asr_model=None, opening
             body = re.sub(r"\{[^}]*\}", "", m.group(1))
             long_rows += [r for r in body.split("\\N") if dw(r) > limit]
         add("subtitle_line_length", not long_rows, f"{len(long_rows)}行が{limit}字超 {long_rows[:3]}")
+        # Owner 2026-12-06: never break a word between rows or between subtitles (「皆さんこん／にちは」).
+        # Fails when a row starts with a character no word starts with; suspected phrase cuts (BudouX,
+        # also flags some ordinary sentence ends) are a warning listed for the reviewer.
+        from .subs import _cuts_phrase
+        bodies = [re.sub(r"\{[^}]*\}", "", m.group(1)) for m in
+                  re.finditer(r"^Dialogue: 2,[^,]*,[^,]*,SubInner,[^,]*,\d+,\d+,\d+,,(.*)$", txt, re.M)]
+        in_row = [f"{a[-5:]}／{b[:5]}" for t in bodies for a, b in zip(t.split("\\N"), t.split("\\N")[1:])
+                  if _cuts_phrase(a, b)]
+        between = [f"{a.replace(chr(92) + 'N', '')[-5:]}／{b.replace(chr(92) + 'N', '')[:5]}" for a, b in zip(bodies, bodies[1:])
+                   if not re.search(r"[。！？!?…]$", a) and _cuts_phrase(a.replace(chr(92) + "N", ""), b.replace(chr(92) + "N", ""))]
+        # Hard: a row that starts with a character no Japanese word starts with (っき試して, ーどうだい).
+        BSN = chr(92) + "N"
+        rows = [r.strip() for t in bodies for r in t.split(BSN) if r.strip()]
+        scraps = [r[:6] for r in rows if r[0] in "っッーゃゅょャュョぁぃぅぇぉんン～〜"]
+        add("subtitle_starts_mid_word", not scraps, f"語の途中から始まる字幕 {len(scraps)}件 {scraps[:4]}")
+        add("subtitle_word_break", len(in_row) + len(between) <= max(2, len(bodies) // 20),
+            f"語の途中で切れている疑い 改行{len(in_row)}件・字幕の切れ目{len(between)}件/{len(bodies)} {(in_row + between)[:4]}",
+            hard=False)
         if fmt == "short":
             # Every text element's real box (from the ASS events) must stay clear of the
             # YouTube Shorts UI: the bottom strip (title, buttons) and the right column.
