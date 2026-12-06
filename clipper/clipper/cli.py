@@ -125,7 +125,7 @@ def cmd_render(a):
     pkg = (load_yaml(os.path.join(wd, "clips.yaml")) or {}).get("package") or {}
     for c in _clips(wd, a.only):
         # Per-video defaults from `package:` (stand-in art, partner name, BGM); a clip may override.
-        for key in ("avatar", "partner_name", "bgm", "avatar_speaker", "partner_speaker", "host", "cards", "bgm_mode",
+        for key in ("avatar", "partner_name", "bgm", "avatar_speaker", "partner_speaker", "host", "cards", "bgm_mode", "view_rect",
                     "bgm_db"):
             if key in pkg and key not in c:
                 c[key] = pkg[key]
@@ -142,6 +142,17 @@ def cmd_render(a):
             if intro or c.get("teaser", True):
                 from .render import add_opening
                 add_opening(out, r, intro, out, st, teaser=c.get("teaser", pkg.get("teaser", True)))
+        elif c.get("cold_open"):
+            # Shorts: show the topic sentence first, then the story from the start (分析と改善.md §8:
+            # the swipe is decided on the first sentence). Source seconds; must lie in a kept range.
+            from .render import add_opening
+            from .timeline import Mapper
+            a, b = (float(x) for x in c["cold_open"])
+            sp = Mapper(r["ranges"]).span(a, b)
+            if not sp or b - a > 6.0:
+                raise ValueError(f"{c['id']}: cold_open {c['cold_open']} は残す区間の中で6秒以内にする")
+            add_opening(out, r, None, out, st, spans=[[round(sp[0], 3), round(sp[1], 3)]])
+            print(f"  {c['id']}: 冒頭に先出し {sp[1] - sp[0]:.1f}秒（{a:.1f}〜{b:.1f}）")
         if c.get("outro", pkg.get("outro", True)) is not False:
             # End card after every video. Shorts: 「Twitchで配信中！」 (owner 2026-11-23). Long videos:
             # 「ご視聴ありがとう」 with two video frames + a subscribe circle where the YouTube end-screen
@@ -248,11 +259,30 @@ def cmd_qc(a):
             r = check(path, c.get("format", "short"), st, ass,
                       os.path.join(out_dir, f"{c['id']}_sheet.png"), getattr(a, "asr", None),
                       opening=float((reports.get(c["id"]) or {}).get("opening") or 0.0))
+        cc = (reports.get(c["id"]) or {}).get("caption_cover")
+        if cc:   # 分析と改善.md §7 A/B: every word captioned, no long stretch without talk
+            fmt_ = c.get("format", "short")
+            need_ = float(st["qc"].get(f"min_caption_cover_{fmt_}", 0.85 if fmt_ == "long" else 0.8))
+            r["checks"].append({"name": "caption_coverage", "ok": cc["ratio"] >= need_, "hard": True,
+                                "detail": f"話している{cc['speech']:.0f}秒のうち字幕 {cc['ratio']:.0%}（{need_:.0%}以上）"})
+            mq = float(st["qc"].get("max_quiet_warn_sec", 8.0))
+            r["checks"].append({"name": "quiet_stretch", "ok": cc["longest_quiet"] <= mq, "hard": False,
+                                "detail": f"誰も話さない最長 {cc['longest_quiet']:.1f}秒（{mq:.0f}秒以下）"
+                                          + (f" {cc['quiet_over_8'][:4]}" if cc.get("quiet_over_8") else "")})
+            nf = int((reports.get(c["id"]) or {}).get("filled_lines") or 0)
+            r["checks"].append({"name": "filled_lines", "ok": nf == 0, "hard": False,
+                                "detail": f"台本にない発話を自動字幕で補完 {nf}行（out/{c['id']}_fill.txt を校正して台本へ）"})
+        ol = (reports.get(c["id"]) or {}).get("open_line")
+        if ol and c.get("format", "short") == "short":   # 分析と改善.md §8: the swipe is decided here
+            r["checks"].append({"name": "opening_line", "ok": ol["ok"], "hard": True,
+                                "detail": f"最初の字幕 {ol['first_at']}秒「{ol['text']}」 叫びを除いて{ol['chars']}字"
+                                          "（1.5秒以内に話題がわかる8字以上の一文）"})
         # qc_allow: {check_name: "reason"} — an editor-reviewed exception (e.g. black_frames from
         # in-game flashbangs / death screens). The check stays in the report as a warning with the reason.
         # subtitle_sync only from 85 %: below that the lines themselves are suspect, not the re-listen.
         allow = {k: str(v) for k, v in (c.get("qc_allow") or {}).items()
-                 if k in ("black_frames", "frozen_video", "subtitle_sync")}
+                 if k in ("black_frames", "frozen_video", "subtitle_sync", "caption_coverage",
+                          "opening_line")}
         for x in r["checks"]:
             if x["name"] == "subtitle_sync" and x["name"] in allow:
                 m = re.match(r"(\d+)%", x["detail"])
@@ -466,16 +496,17 @@ def preflight(wd, only=None):
     """Cheap checks that would otherwise fail only after a full render: every subtitle row fits
     the qc row limit, and no explicit segment edge cuts inside a word. Returns a list of problems
     (empty = go)."""
-    from .subs import dw, wrap
+    from .subs import dw, rw, wrap
     st = style()
     probs = []
     for c in _clips(wd, only):
         fmt = c.get("format", "short")
         sc = st[fmt]["subs"]
         limit = st["qc"]["max_line_chars_short" if fmt == "short" else "max_line_chars_long"]
-        for ln in c.get("subs") or []:
+        from .pace import split_to_fit
+        for ln in split_to_fit(c.get("subs") or [], sc["max_chars_per_line"], sc["max_lines"]):
             rows = wrap(ln["text"], sc["max_chars_per_line"], sc["max_lines"])
-            bad = [r for r in rows if dw(r) > limit]
+            bad = [r for r in rows if rw(r) > limit]
             if bad:
                 probs.append(f"{c['id']}: 1行{limit}字超 {bad} ← 「{ln['text']}」に \\n を入れるか短く")
     # Explicit segments must not start or end inside running speech (owner 12/6: no mid-word cuts).

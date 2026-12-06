@@ -11,6 +11,7 @@ import subprocess
 from .common import (ROOT, ff_escape, filter_script_args, fonts_dir, load_json, media_info, need, run,
                      source_path)
 from .subs import auto_lines, build_ass
+from .pace import auto_punch, coverage, cut_quiet, lines_after_opening, opening_line, split_to_fit
 from .timeline import Mapper, cut_silences, drop_ranges, keep_ranges
 
 
@@ -99,12 +100,17 @@ def _zoomed(label_in, W, H, zooms, label_out, focus=(0.5, 0.5)):
 
 
 def build_clip_lines(clip, words, gl, st, fmt):
-    """Subtitle lines in source time: the spec's own (proofread) lines, else auto."""
-    if clip.get("subs") is not None:
-        return clip["subs"]
+    """Subtitle lines in source time: the spec's own (proofread) lines, plus auto lines for the
+    speech they leave uncaptioned (reference channels caption every word; `subs_fill: false`
+    keeps the hand lines alone), else all auto."""
     sc = st[fmt]["subs"]
     # Per segment: a line built across a cut would carry words from the part that was removed.
     spans = clip.get("segments") or [[clip["start"], clip["end"]]]
+    if clip.get("subs") is not None:
+        if not clip.get("subs_fill", True) or not words:
+            return clip["subs"]
+        from .pace import fill_lines
+        return fill_lines(clip["subs"], words, spans, sc["max_chars_per_line"], gl)
     out = []
     for a, b in spans:
         out += auto_lines(words, float(a), float(b), sc["max_chars_per_line"], gl)
@@ -348,6 +354,19 @@ def render_clip(wd, clip, st, gl, out_path, words):
                             min_segment=st["timeline"]["min_segment"])
     if clip.get("drop"):
         kept = drop_ranges(kept, clip["drop"], st["timeline"]["min_segment"])
+    # B (reference channels): no long stretch without talk; the moment before and after stays.
+    # Horror / exploration longs keep their silence (`trim_silence: false`, 9/26 8番出口) unless the
+    # clip sets max_quiet itself.
+    mq = float((clip["max_quiet"] if "max_quiet" in clip else
+                st["timeline"].get("max_quiet", 6.0) if clip.get("trim_silence", True) else 0) or 0)
+    if mq and words:
+        before = sum(b - a for a, b in kept)
+        kept = cut_quiet(kept, words, mq, float(st["timeline"].get("quiet_leave", 1.5)),
+                         keep=[tuple(map(float, k)) for k in clip.get("keep") or []],
+                         min_segment=st["timeline"]["min_segment"])
+        cut = before - sum(b - a for a, b in kept)
+        if cut > 0.5:
+            print(f"  {clip.get('id')}: 話していない{mq:.0f}秒超の間を詰めて {cut:.1f}秒カット")
     for a, b in kept:
         a2, b2 = math.floor(a * fps + 1e-6) / fps, math.ceil(b * fps - 1e-6) / fps
         if b2 > a2:
@@ -358,7 +377,8 @@ def render_clip(wd, clip, st, gl, out_path, words):
     dur = mp.duration
 
     lines = []
-    for ln in build_clip_lines(clip, words, gl, st, fmt):
+    sc_ = cfg["subs"]
+    for ln in split_to_fit(build_clip_lines(clip, words, gl, st, fmt), sc_["max_chars_per_line"], sc_.get("max_lines", 2)):
         sp = mp.span(float(ln["start"]), float(ln["end"]))
         if sp:
             lines.append({**ln, "start": sp[0], "end": sp[1]})
@@ -376,6 +396,10 @@ def render_clip(wd, clip, st, gl, out_path, words):
         zooms.append({"scale": float(z.get("scale", 1.18)), "out_start": o,
                       "out_end": min(dur, o + float(z.get("dur", 1.5))),
                       "style": z.get("style", "punch"), "focus": z.get("focus")})
+    if clip.get("auto_punch", True) and lines:
+        ae, az = auto_punch(lines, zooms, dur, fmt, cfg)
+        if ae or az:
+            print(f"  {clip.get('id')}: 反応の強い行に 強調色 {ae}行・ズーム {az}か所 を自動で追加")
 
     # Chapters (owner 2026-12-06: 「今何の話をしてるのか」 — a heading for each topic, an eye-catch
     # between topics, and timestamps in the description). `chapters: [{at: <source sec>, title}]`.
@@ -429,6 +453,18 @@ def render_clip(wd, clip, st, gl, out_path, words):
                  f"boxblur=30:2,eq=brightness=-0.22,setsar=1[lbg]")
         g.append(f"[lg0]scale={gw}:{gh}:force_original_aspect_ratio=decrease:flags=lanczos,setsar=1[lfg]")
         g.append(f"[lbg][lfg]overlay=(W-w)/2:{int(clip.get('game_y', 0))}[base]")
+        g.append(_zoomed("base", W, H, zooms, "comp", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
+    elif fmt == "long" and clip.get("view_rect"):
+        # F (reference channels): the stream's chat panel / frame is cropped away. view_rect is the
+        # normalized [x, y, w, h] of the source to show; it is fitted to the frame over a blurred copy.
+        x, y, w, h = (min(max(float(v), 0.0), 1.0) for v in clip["view_rect"])
+        cw, ch = max(2, int(sw * w) // 2 * 2), max(2, int(sh * h) // 2 * 2)
+        cx, cy = int(sw * x), int(sh * y)
+        g.append(f"[cv]crop={cw}:{ch}:{cx}:{cy},split=2[vb0][vf0]")
+        g.append(f"[vb0]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                 f"boxblur=30:2,eq=brightness=-0.22,setsar=1[vbg]")
+        g.append(f"[vf0]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,setsar=1[vfg]")
+        g.append("[vbg][vfg]overlay=(W-w)/2:(H-h)/2[base]")
         g.append(_zoomed("base", W, H, zooms, "comp", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
     elif fmt == "long":
         g.append(f"[cv]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
@@ -752,12 +788,33 @@ def render_clip(wd, clip, st, gl, out_path, words):
               "removed_sec": round(float(clip["end"]) - float(clip["start"]) - dur, 2),
               "lines": len(lines), "fps": fps}
     report["ass"] = ass_path
+    report["caption_cover"] = coverage(words, ranges, mp, lines, dur) if words else None
+    # Auto-filled lines are raw ASR: list them for the editor to proofread into the script.
+    fills = [ln for ln in lines if ln.get("_fill")]
+    report["filled_lines"] = len(fills)
+    if fills:
+        with open(os.path.splitext(out_path)[0] + "_fill.txt", "w", encoding="utf-8") as f:
+            f.write("# 台本にない発話を自動で字幕にした行（文字起こしそのまま）。誤りは台本に正しく書き足す。\n"
+                    "# 出力時刻\t元動画の秒\t字幕\n")
+            for ln in fills:
+                f.write(f"{int(ln['start'] // 60)}:{ln['start'] % 60:04.1f}\t{ln.get('_src', '')}\t"
+                        f"{ln['text'].replace(chr(10), '')}\n")
     # Output-time positions of each line (the page links unsure lines to the exact moment) and
     # of the punchlines (the long-video teaser is cut from them).
     report["line_times"] = {}
     for ln in lines:
         report["line_times"].setdefault(ln["text"].replace("\n", ""), round(ln["start"], 2))
+    report["punch"] = {"emph": sum(1 for ln in lines if ln.get("emph") or ln.get("tone") == "shout"),
+                       "zoom": len(zooms), "per_min": round(60 / max(dur, 1), 3)}
     report["emph_out"] = [[round(ln["start"], 2), round(ln["end"], 2)] for ln in lines if ln.get("emph")]
+    report["open_line"] = opening_line(lines)
+    report["ranges"] = ranges
+    if fmt == "short":   # a cold open moves lines to the front: open_line is recomputed from these
+        report["lines_out"] = [[round(ln["start"], 2), round(ln["end"], 2), ln["text"], ln.get("speaker")]
+                               for ln in lines]
+    if fmt == "short" and not report["open_line"]["ok"]:
+        print(f"  {clip.get('id')}: 冒頭が弱い（最初の字幕 {report['open_line']['first_at']}秒「{report['open_line']['text']}」）"
+              " → 話題がわかる一文から始める（_編集手順.md 冒頭ルール）")
     shutil.rmtree(tmp, ignore_errors=True)   # stage1 is uncompressed audio: hundreds of MB
     return report
 
@@ -840,11 +897,13 @@ def pick_teaser(report, max_total=8.0, max_each=2.8, count=3):
     return out
 
 
-def add_opening(main_path, report, intro, out_path, st, teaser=True):
+def add_opening(main_path, report, intro, out_path, st, teaser=True, spans=None):
     """Long videos: [teaser of punchlines] + [channel intro] + [main]. The ASS used by qc is shifted
-    by the opening length so the speech/telop check still lines up."""
+    by the opening length so the speech/telop check still lines up. Shorts pass `spans` (output
+    time) for a cold open: the topic sentence first, then the story (分析と改善.md §8)."""
     enc = st["encode"]
-    spans = pick_teaser(report) if teaser else []
+    if spans is None:
+        spans = pick_teaser(report) if teaser else []
     # Every teaser span and the main video are separate, input-seeked inputs. Trimming them all
     # from one input made ffmpeg hold every decoded frame up to the latest teaser span in memory
     # (tens of GB for a span 6-7 minutes in), which stalled the whole PC.
@@ -902,6 +961,8 @@ def add_opening(main_path, report, intro, out_path, st, teaser=True):
     with open(ass, "w", encoding="utf-8-sig") as fh:
         fh.write(txt)
     report.update(opening=round(opening, 2), teaser=spans, duration=round(report["duration"] + opening, 2))
+    if report.get("lines_out"):
+        report["open_line"] = opening_line(lines_after_opening(report["lines_out"], spans, opening))
     report["line_times"] = {k: round(v + opening, 2) for k, v in report.get("line_times", {}).items()}
     return out_path
 

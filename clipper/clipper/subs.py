@@ -16,16 +16,28 @@ NO_WORD_START = re.compile(r"^[っッんンゃゅょャュョぁぃぅぇぉァ�
 SOFT_BREAK = re.compile(r"[、,，]$")
 
 
+HANG = "、。，,．.！？!?…"
+# A full-width glyph of the telop font is this share of the ASS font size wide (measured 2026-12-07 on
+# a rendered Short: Zen Kaku Gothic New Black at 120 → 77.6 px per character). Width estimates use it.
+GLYPH = 0.65
+
+
+def rw(row):
+    """Row width with hanging punctuation: a trailing 、。！？ may stick out past the limit (ぶら下げ),
+    so 「置かれたんだけど、」 is an 8-char row."""
+    return dw(row.rstrip(HANG)) if row.rstrip(HANG) else dw(row)
+
+
 def fits_len(text, max_chars, max_lines=2):
-    return all(dw(r) <= max_chars for r in wrap(text, max_chars, max_lines))
+    return all(rw(r) <= max_chars for r in wrap(text, max_chars, max_lines))
 
 
 def fits(text, max_chars, max_lines=2):
     """True when the text wraps into rows that all fit AND every row break is a natural one."""
-    if dw(text) <= max_chars:
+    if rw(text) <= max_chars:
         return True
     rows = wrap(text, max_chars, max_lines)
-    if any(dw(r) > max_chars for r in rows):
+    if any(rw(r) > max_chars for r in rows):
         return False
     pos, nat = 0, set(_breaks(text))
     for r in rows[:-1]:
@@ -419,8 +431,65 @@ def _breaks(text):
         for i in range(1, len(text)):
             if text[i - 1] in PUNCT_END:
                 out.add(i)
-        return sorted(i for i in out if 0 < i < len(text) and text[i] not in NO_LINE_START)
-    return _breaks_heuristic(text)
+        inside = _inside_morphemes(text)
+        out |= _bunsetsu_starts(text)
+        return sorted(i for i in out if 0 < i < len(text) and text[i] not in NO_LINE_START and i not in inside)
+    inside = _inside_morphemes(text)
+    return [i for i in _breaks_heuristic(text) if i not in inside]
+
+
+_MORPH = {}
+_BUN = {}
+
+
+def _bunsetsu_starts(text):
+    """Positions where janome starts a word that does not hang off the one before (no particle,
+    auxiliary, suffix or dependent word): extra row-break candidates where BudouX's phrases are too
+    long (お前|お前、|お前|もう|やめてくれよ)."""
+    if text in _BUN:
+        return _BUN[text]
+    out = set()
+    try:
+        from .pace import _attached, _tokens
+        tk = _tokens(text) or []
+    except Exception:
+        tk = []
+    for k in range(1, len(tk)):
+        a, _b, pos, base = tk[k]
+        prev = tk[k - 1][2]
+        te_aux = pos.startswith("動詞,非自立") and tk[k - 1][3] in ("て", "で")
+        if (_attached(pos) and not te_aux) or prev.startswith("接頭詞"):
+            continue                       # お|ばあちゃん: a prefix belongs to the next word
+                                           # (踏んで|しまったかも: て + auxiliary verb may break)
+        if pos.startswith("名詞") and prev.startswith("名詞"):
+            continue                       # ガン|ファイト: a compound noun is one word
+        if base == "する" and prev.split(",")[1] in ("サ変接続", "一般"):
+            continue                       # 優勝|したん: a verbal noun and its する are one word
+        out.add(a)
+    out -= _inside_kana_words(text)
+    if len(_BUN) > 20000:
+        _BUN.clear()
+    _BUN[text] = out
+    return out
+
+
+def _inside_morphemes(text):
+    """Positions strictly inside one morpheme (janome): a row never starts there (お前お|前, 2026-12-07
+    うらめ c05l). Phrase-level starts (と|いうことで) stay allowed. Empty without janome."""
+    if text in _MORPH:
+        return _MORPH[text]
+    out = set()
+    try:
+        from .pace import _tokens
+        tk = _tokens(text) or []
+    except Exception:
+        tk = []
+    for a, b, _pos, _base in tk:
+        out.update(range(a + 1, b))
+    if len(_MORPH) > 20000:
+        _MORPH.clear()
+    _MORPH[text] = out
+    return out
 
 
 # Hiragana words BudouX has been seen to split (なんと|なく, おば|あちゃん). A row never starts inside one.
@@ -465,28 +534,35 @@ def wrap(text, max_chars, max_lines):
     if "\n" in text:
         rows = text.split("\n")
         return rows[:max_lines - 1] + ["".join(rows[max_lines - 1:])]
-    if dw(text) <= max_chars:
+    if rw(text) <= max_chars:
         return [text]
     n = max(2, min(max_lines, int(-(-dw(text) // max_chars))))
     out, rest = [], text
     while rest and len(out) < n - 1:
         rows_left = n - len(out) - 1
         target = dw(rest) / (n - len(out))
-        brks = [c for c in _breaks(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars]
-        good = [c for c in brks if dw(rest[c:].strip()) <= max_chars * rows_left]
+        # a row of one character (…だけど|さ) is never made
+        brks = [c for c in _breaks(rest) if 2 <= c <= len(rest) - 2 and rw(rest[:c]) <= max_chars]
+        inside = _inside_morphemes(rest)
+        heur = [c for c in _breaks_heuristic(rest) if c not in inside]
+        good = [c for c in brks if rw(rest[c:].strip()) <= max_chars * rows_left]
         if good:
             cut = min(good, key=lambda c: abs(dw(rest[:c]) - target))
-        elif [c for c in _breaks_heuristic(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars
-              and dw(rest[c:].strip()) <= max_chars * rows_left]:
+        elif [c for c in heur if 2 <= c <= len(rest) - 1 and rw(rest[:c]) <= max_chars
+              and rw(rest[c:].strip()) <= max_chars * rows_left]:
             # no phrase boundary lets the rows fit (one long BudouX phrase): a particle/kana break
             # inside it that fits beats a row that runs over the width
-            cut = min((c for c in _breaks_heuristic(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars
-                       and dw(rest[c:].strip()) <= max_chars * rows_left), key=lambda c: abs(dw(rest[:c]) - target))
+            cut = min((c for c in heur if 2 <= c <= len(rest) - 1 and rw(rest[:c]) <= max_chars
+                       and rw(rest[c:].strip()) <= max_chars * rows_left), key=lambda c: abs(dw(rest[:c]) - target))
+        elif not out and rw(rest) <= max_chars + 2:
+            # one phrase a little too wide and no natural break: one slightly wide row (the telop
+            # shrinks to the frame) beats a row cut inside a word (踏んでしまったか|も)
+            break
         elif brks:                       # rest will overflow anyway: at least don't split a word
             cut = max(brks)
-        elif [c for c in _breaks_heuristic(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars]:
+        elif [c for c in heur if 2 <= c <= len(rest) - 1 and rw(rest[:c]) <= max_chars]:
             # one phrase wider than a row: fall back to the particle/kana heuristic inside it
-            cut = max(c for c in _breaks_heuristic(rest) if 2 <= c <= len(rest) - 1 and dw(rest[:c]) <= max_chars)
+            cut = max(c for c in heur if 2 <= c <= len(rest) - 1 and rw(rest[:c]) <= max_chars)
         else:                            # no break at all: hard cut at the width limit
             cut, acc = 0, 0.0
             while cut < len(rest) and acc + dw(rest[cut]) <= max_chars:
@@ -631,12 +707,18 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
             right = W - cfg["safe"]["right_px"]
             left = cfg["safe"].get("left_px", 40)
             # a shout overshoots by 12% while it pops in: keep that peak clear too
-            w = max(dw(r) for r in rows) * sc["font_size"] * scale / 100 * (1.12 if tone == "shout" else 1.0)
+            w = max(dw(r) for r in rows) * sc["font_size"] * GLYPH * scale / 100 * (1.12 if tone == "shout" else 1.0)
             if w > (right - left):
                 scale = int(scale * (right - left) / w)
                 w = right - left
             if cx + w / 2 > right:
                 x = int(right - w / 2)
+        elif fmt == "long":
+            # Bigger long-video telops (reference channels): an emphasised full row must not run off
+            # the 1920 px frame either.
+            w = max(dw(r) for r in rows) * sc["font_size"] * GLYPH * scale / 100 * (1.12 if tone == "shout" else 1.0)
+            if w > W - 80:
+                scale = int(scale * (W - 80) / w)
         pop = f"\\fscx{int(scale * 0.82)}\\fscy{int(scale * 0.82)}\\t(0,90,\\fscx{scale}\\fscy{scale})"
         if tone == "shout":     # overshoot then settle, slightly tilted
             pop = (f"\\frz-2\\fscx{int(scale * 0.6)}\\fscy{int(scale * 0.6)}"

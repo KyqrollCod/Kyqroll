@@ -45,9 +45,9 @@ short:
     outline: 10
     max_chars_per_line: 9
   subs:                   # 発言テロップ
-    font_size: 96
+    font_size: 190        # 参考チャンネル準拠 2026-12-07: 1字が画面幅の約11%（字面は指定の0.65倍＝約123px）。旧 96（字面62px）/11字
     bottom_y: 1250        # 字幕の下端（letterbox は横画面の下端付近）
-    max_chars_per_line: 11
+    max_chars_per_line: 7
     max_lines: 2
     outline_inner: 7      # 白フチ
     outline_outer: 14     # 外側の濃いフチ
@@ -117,9 +117,9 @@ long:
   card: {size: 170, x: 36, y: 30, show_name: false}    # コラボ相手の丸アイコン（左上）。その人の字幕はアイコンの右に出る（biiino / V好きの一般人 型）
   background: "#000000"
   subs:
-    font_size: 80         # オーナー指示 2026-11-21: 大きく、少し上に
+    font_size: 150        # 参考チャンネル準拠 2026-12-07: 1行が画面の高さの約9%（字面約97px）。旧 80（字面52px）/20字。オーナー 11-21: 大きく、少し上に
     bottom_y: 960         # 下端。YouTube のシークバーと操作ボタン（下約80px）に被らない高さ
-    max_chars_per_line: 20
+    max_chars_per_line: 18
     max_lines: 2
     outline_inner: 7
     outline_outer: 14
@@ -154,6 +154,8 @@ timeline:                 # 無言の間を詰める
   pad: 0.12               # 発話の前後に残す秒数
   max_gap: 0.55           # これより長い無音は詰める
   keep_gap: 0.18          # 詰めた後に残す間
+  max_quiet: 6.0          # 参考チャンネル準拠: 誰も話さない間がこれより長いと詰める（クリップの max_quiet: 0 で無効）
+  quiet_leave: 1.5        # 詰めるとき前後に残す秒数（話の直前・直後の反応）
   min_segment: 0.35
 
 audio:
@@ -207,6 +209,9 @@ qc:
   max_silence_sec: 1.2
   max_black_sec: 0.4
   max_freeze_sec: 2.5
-  max_line_chars_short: 11
+  max_line_chars_short: 9       # 1行7字が基本。切れ目のない語句だけ1行のまま少しはみ出し、テロップを縮めて収める（+2字まで）
   max_line_chars_long: 20
   contact_sheet_every_sec: 3
+  min_caption_cover_long: 0.85    # 話している時間のうち字幕が出ている割合（参考チャンネルはほぼ100%）
+  min_caption_cover_short: 0.80
+  max_quiet_warn_sec: 8.0         # 誰も話さない間がこれより長いと警告
