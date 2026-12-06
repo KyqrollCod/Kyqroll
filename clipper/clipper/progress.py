@@ -142,12 +142,12 @@ class Progress:
             head = (f"<span class='tag warn'>実行中</span> 全体 <b>{int(d['overall'] * 100)}%</b>"
                     f"　残り目安 <b>{_fmt(eta) if eta else '計算中'}</b>")
             refresh = "<meta http-equiv='refresh' content='3'>"
-        extra = """.bar{background:#262b36;height:10px;border-radius:5px;overflow:hidden;width:100%;min-width:60px}
+        extra = """.bar{background:var(--line);height:10px;border-radius:5px;overflow:hidden;width:100%;min-width:60px}
 .bar.big{height:14px;margin:10px 0 18px}
 .bar i{display:block;height:100%;background:var(--accent)}tr.ok .bar i{background:var(--ok)}tr.ng .bar i{background:var(--ng)}
 table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}td:nth-child(3){width:40%}
-td:last-child{white-space:normal;color:var(--sub);font-size:12px}tr.run td{background:#1d2a38}tr.wait td{color:var(--sub)}
+td:last-child{white-space:normal;color:var(--sub);font-size:12px}tr.run td{background:var(--on)}tr.wait td{color:var(--sub)}
 .top{font-size:16px}@media(max-width:600px){td:nth-child(6),td:nth-child(7){display:none}td{padding:7px 6px}}"""
         return f"""<!doctype html><html lang="ja"><head><meta charset="utf-8">{refresh}
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>進捗 {html.escape(self.title)}</title>

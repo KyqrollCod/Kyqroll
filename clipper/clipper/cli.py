@@ -624,6 +624,9 @@ def write_edit_queue(root, fresh_days=3):
         if os.path.exists(os.path.join(wd, "clips.src.yaml")):
             continue
         meta = load_json(os.path.join(wd, "meta.json"))
+        from .site import channel_of
+        if channel_of(n, None, meta) != "roaroa":   # ろあちょき only: other channels have their own queues
+            continue
         d = meta.get("upload_date") or n[:8]
         try:
             age = (today - _dt.date(int(d[:4]), int(d[4:6]), int(d[6:8]))).days
@@ -688,11 +691,14 @@ def cmd_serve(a):
         def do_GET(self):
             p = self.path.split("?")[0]
             try:
-                if p in ("/", "/tasks.html", "/majiyaba_tasks.html"):
+                from .site import CHANNELS
+                tasks = {"/" + c["tasks"] for c in CHANNELS.values()}
+                lists = {"/" + c["index"] for c in CHANNELS.values()} | {"/hub.html"}
+                if p == "/" or p in tasks:
                     write_tasks(root)
                     if p == "/":
-                        self.path = "/tasks.html"
-                elif p in ("/index.html", "/majiyaba.html") and _t.time() - last["index"] > 60:
+                        self.path = "/tasks.html"   # the top: 本体（ろあちょき）
+                elif p in lists and _t.time() - last["index"] > 60:
                     write_index(root)
                     last["index"] = _t.time()
             except Exception as e:  # noqa: BLE001 — a page error must never take the site down
