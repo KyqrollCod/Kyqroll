@@ -184,6 +184,9 @@ def cmd_render(a):
                                             partner=c.get("partner_name") or pkg.get("partner_name"),
                                             tag=pkg.get("thumb_tag"), host=pkg.get("streamer") or pkg.get("host"),
                                             zoom=c.get("thumbnail_zoom"))
+            art = c.get("avatar") or pkg.get("avatar")
+            if not (art and os.path.exists(art)):
+                print(f"  ⚠ {c['id']}: サムネに本人の立ち絵がありません（package の avatar に宣材・立ち絵の透過PNGを指定）")
         reports.append(r)
         print(f"  {r['id']}: {r['duration']}s ({r['segments']} segments, -{r['removed_sec']}s) -> {out}")
     _merge_json(os.path.join(out_dir, "render.json"), reports, lambda r: r["id"])

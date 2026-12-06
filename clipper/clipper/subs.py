@@ -299,7 +299,18 @@ def _phrases(text):
             _BUDOUX = False
     if not _BUDOUX or not text:
         return None
-    return _BUDOUX.parse(text)
+    parts = _BUDOUX.parse(text)
+    inside = _inside_kana_words(text)
+    if not inside:
+        return parts
+    out, pos = [], 0
+    for ph in parts:   # a phrase boundary inside なんとなく/おばあちゃん… joins the two phrases
+        if out and pos in inside:
+            out[-1] += ph
+        else:
+            out.append(ph)
+        pos += len(ph)
+    return out
 
 
 _BUDOUX = None
@@ -403,6 +414,23 @@ def _breaks(text):
                 out.add(i)
         return sorted(i for i in out if 0 < i < len(text) and text[i] not in NO_LINE_START)
     return _breaks_heuristic(text)
+
+
+# Hiragana words BudouX has been seen to split (なんと|なく, おば|あちゃん). A row never starts inside one.
+KANA_WORDS = ("なんとなく", "おばあちゃん", "おじいちゃん", "おばあさん", "おじいさん", "おねえちゃん",
+              "おにいちゃん", "ありがとう", "よろしく", "ちょっと", "やっぱり", "とりあえず", "めちゃくちゃ",
+              "ぐちゃぐちゃ", "いろいろ", "だんだん", "そろそろ", "なかなか", "まだまだ",
+              "もちろん", "すみません", "ごめんなさい", "おめでとう", "いらっしゃい")
+
+
+def _inside_kana_words(text):
+    out = set()
+    for w in KANA_WORDS:
+        i = text.find(w)
+        while i >= 0:
+            out.update(range(i + 1, i + len(w)))
+            i = text.find(w, i + 1)
+    return out
 
 
 def _breaks_heuristic(text):
