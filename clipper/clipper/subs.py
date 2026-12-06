@@ -343,23 +343,28 @@ def phrase_atoms(ws, pause=0.3):
         if pos < len(chars):   # safety: never drop text
             seg = chars[pos:]
             out.append({"word": "".join(c for c, _, _ in seg), "start": round(seg[0][1], 3), "end": round(seg[-1][2], 3)})
-    return out
+    # A phrase that starts with っ/ん/ゃ… is the tail of the one before (「うん。」「っていうぐらい」 is one
+    # utterance: the quotative って), even across a full stop: glue it on so no line starts there.
+    glued = []
+    for x in out:
+        if glued and NO_WORD_START.match(x["word"]):
+            glued[-1] = {"word": glued[-1]["word"] + x["word"], "start": glued[-1]["start"], "end": x["end"]}
+        else:
+            glued.append(x)
+    return glued
 
 
 def _pause_may_cut(prev, cur):
-    """A pause between two tokens may end a phrase only where a word can end: after punctuation,
-    hiragana → kanji/katakana/latin, or a kanji↔katakana change. Whisper puts long pauses inside
+    """A pause between two tokens may end a phrase only where a word can end: after punctuation or
+    at hiragana → kanji/katakana/latin. Whisper puts long pauses inside
     words (地⏸元愛 0.45 s, 阪⏸神 2.3 s on 2026-12-06 月赴ゐぶき), and a kanji pair or a kana run
     must stay whole; っ/ん/ゃ… never start a word at all."""
     if NO_WORD_START.match(cur):
         return False
     if prev in PUNCT_END or prev.isspace():
         return True
-    if HIRA.match(prev) and not HIRA.match(cur):
-        return True
-    if (KANJI.match(prev) and KATA.match(cur)) or (KATA.match(prev) and KANJI.match(cur)):
-        return True
-    return bool(re.match(r"[A-Za-z0-9]", prev)) != bool(re.match(r"[A-Za-z0-9]", cur))
+    # hiragana → kanji/katakana only: 虹⏸スパ, 母⏸カード, 15⏸度 are compounds, not phrase ends
+    return bool(HIRA.match(prev) and not HIRA.match(cur))
 
 
 def _split_long_atom(w, max_chars):
