@@ -574,6 +574,10 @@ def wrap(text, max_chars, max_lines):
         brks = [c for c in _breaks(rest) if 2 <= c <= len(rest) - 2 and rw(rest[:c]) <= max_chars]
         inside = _inside_morphemes(rest)
         heur = [c for c in _breaks_heuristic(rest) if c not in inside]
+        if not out and rw(rest) <= max_chars + 2:
+            # The script-change cut (テンパイ|即リーチ) is only for a phrase far too wide for one row;
+            # a line that fits as one slightly wide row keeps its compound whole (0926 c03s: リア|充なんだよな)
+            heur = [c for c in heur if rest[c - 1] in PUNCT_END or HIRA.match(rest[c - 1])]
         good = [c for c in brks if rw(rest[c:].strip()) <= max_chars * rows_left]
         if good:
             cut = min(good, key=lambda c: abs(dw(rest[:c]) - target))

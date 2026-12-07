@@ -204,6 +204,8 @@ def test_subtitle_edges():
     ws = [{"start": i * .2, "end": i * .2 + .18, "word": c} for i, c in enumerate("これはいけるかもしれない。")]
     assert all(len(l["text"]) > 2 for l in auto_lines(ws, 0, 10, 11, {"replace": {}}))
     assert all(dw(r) <= 11 for r in wrap("ThisIsAVeryLongEnglishWordWithoutSpaces", 11, 2)[:1])
+    # a line one or two characters too wide stays one row rather than splitting a compound (リア|充)
+    assert wrap("リア充なんだよな", 7, 2) == ["リア充なんだよな"]
 
 
 def test_segments_sorted_and_validated():
