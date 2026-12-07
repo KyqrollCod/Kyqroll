@@ -106,8 +106,9 @@ def asr_sync(path, ass_path, model="medium"):
     return (ok / checked if checked else 1.0), bad
 
 
-def check(path, fmt, st, ass_path=None, sheet_path=None, asr_model=None, opening=0.0):
-    """opening: seconds of channel intro/teaser at the start (its designed fades are not defects)."""
+def check(path, fmt, st, ass_path=None, sheet_path=None, asr_model=None, opening=0.0, fade_ok=0.0):
+    """opening: seconds of channel intro/teaser at the start (its designed fades are not defects).
+    fade_ok: black spans up to this long are the game's own fades (respawn, loading), a warning only."""
     q, cfg = st["qc"], st[fmt]
     info = media_info(path)
     res = {"file": path, "format": fmt, "checks": [], "pass": True}
@@ -141,7 +142,11 @@ def check(path, fmt, st, ass_path=None, sheet_path=None, asr_model=None, opening
     add("loudness", abs(li - target) <= q["lufs_tolerance"], f"{li:.1f} LUFS（目標 {target}±{q['lufs_tolerance']}）")
     add("true_peak", tp <= -0.9, f"{tp:.1f} dBTP（-1.0以下）")
     black = [b for b in _parse_intervals(err, "black") if b[1] > q["max_black_sec"] and b[0] > opening + 0.3]
+    fades = [b for b in black if b[1] <= fade_ok]
+    black = [b for b in black if b[1] > fade_ok]
     add("black_frames", not black, f"{len(black)}箇所 {black[:3]}")
+    if fades:
+        add("game_fades", False, f"ゲーム側の暗転 {len(fades)}箇所 {fades[:3]}（{fade_ok}秒以下は警告のみ）", hard=False)
     freeze = [f for f in _parse_intervals(err, "freeze") if f[1] > q["max_freeze_sec"]]
     add("frozen_video", not freeze, f"{len(freeze)}箇所 {freeze[:3]}", hard=False)
 

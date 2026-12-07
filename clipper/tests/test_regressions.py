@@ -604,6 +604,27 @@ def test_segment_edge_inside_word_across_asr_pause():
     assert not splits_morpheme("選べるんじゃないかな", "あ、お金のマー")
     assert not splits_morpheme("好きでしょってそう", "なんだえ、待ってやば")
 
+
+def test_game_fades_are_a_warning_but_long_black_still_fails():
+    # 1105 c05l: CoD respawn fades of ~0.75 s are in the source; a render gap is longer
+    from clipper.qc import check
+    st = style()
+    d = tempfile.mkdtemp()
+    v = os.path.join(d, "v.mp4")
+    W, H = st["long"]["size"]
+    _ff("-f", "lavfi", "-i", f"testsrc2=s={W}x{H}:r=30:d=3", "-f", "lavfi", "-i", f"color=c=black:s={W}x{H}:r=30:d=0.75",
+        "-f", "lavfi", "-i", f"testsrc2=s={W}x{H}:r=30:d=3", "-f", "lavfi", "-i", "sine=f=330:d=6.75",
+        "-filter_complex", "[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]", "-map", "[v]", "-map", "3:a",
+        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", v)
+    def get(r, name):
+        return [c for c in r["checks"] if c["name"] == name]
+    r = check(v, "long", st)
+    assert not get(r, "black_frames")[0]["ok"]
+    r = check(v, "long", st, fade_ok=1.0)
+    assert get(r, "black_frames")[0]["ok"] and get(r, "game_fades")[0]["hard"] is False
+    r = check(v, "long", st, fade_ok=0.5)
+    assert not get(r, "black_frames")[0]["ok"]
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

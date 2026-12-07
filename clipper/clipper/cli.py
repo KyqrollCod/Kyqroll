@@ -258,7 +258,8 @@ def cmd_qc(a):
         with (gpu_lock("品質チェックの聞き取り") if getattr(a, "asr", None) else nullcontext()):
             r = check(path, c.get("format", "short"), st, ass,
                       os.path.join(out_dir, f"{c['id']}_sheet.png"), getattr(a, "asr", None),
-                      opening=float((reports.get(c["id"]) or {}).get("opening") or 0.0))
+                      opening=float((reports.get(c["id"]) or {}).get("opening") or 0.0),
+                      fade_ok=float(c.get("game_fades") or 0.0))   # e.g. CoD respawn fades: game_fades: 1.0
         cc = (reports.get(c["id"]) or {}).get("caption_cover")
         if cc:   # 分析と改善.md §7 A/B: every word captioned, no long stretch without talk
             fmt_ = c.get("format", "short")
