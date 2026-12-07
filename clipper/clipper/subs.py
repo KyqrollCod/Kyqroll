@@ -20,6 +20,7 @@ HANG = "、。，,．.！？!?…"
 # A full-width glyph of the telop font is this share of the ASS font size wide (measured 2026-12-07 on
 # a rendered Short: Zen Kaku Gothic New Black at 120 → 77.6 px per character). Width estimates use it.
 GLYPH = 0.65
+SAFE_GLYPH = 0.70   # measured advance of the shorts telop font, for keeping rows inside the frame
 
 
 def rw(row):
@@ -706,10 +707,14 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
             # would cross it moves left first, and only shrinks if it is wider than the free span.
             right = W - cfg["safe"]["right_px"]
             left = cfg["safe"].get("left_px", 40)
-            # a shout overshoots by 12% while it pops in: keep that peak clear too
-            w = max(dw(r) for r in rows) * sc["font_size"] * GLYPH * scale / 100 * (1.12 if tone == "shout" else 1.0)
+            # a shout overshoots by 12% while it pops in: keep that peak clear too. Rounded M+ Black
+            # advances ~0.70 em per full-width glyph and the outer outline adds on both sides
+            # (2026-12-07 1107 c05s: 「逃げろ！逃げろ！」 estimated 0.65 em ran 20 px off the left edge).
+            peak = 1.12 if tone == "shout" else 1.0
+            ol = 2 * sc.get("outline_outer", 0)
+            w = max(dw(r) for r in rows) * sc["font_size"] * SAFE_GLYPH * scale / 100 * peak + ol
             if w > (right - left):
-                scale = int(scale * (right - left) / w)
+                scale = int(scale * (right - left - ol) / (w - ol))
                 w = right - left
             if cx + w / 2 > right:
                 x = int(right - w / 2)

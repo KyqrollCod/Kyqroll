@@ -161,6 +161,25 @@ def test_short_must_open_on_a_sentence_not_a_shout():
     assert shown[-1]["start"] == 23.0
 
 
+def test_short_telop_row_stays_inside_the_frame():
+    # 2026-12-07 1107 c05s: an 8-glyph emphasised row 「逃げろ！逃げろ！」 was sized with 0.65 em per glyph
+    # and no outline, and its first glyph ran off the left edge of the 1080 px frame.
+    import re
+    from clipper.common import style
+    from clipper.subs import SAFE_GLYPH, build_ass
+    st = style()
+    cfg, sc = st["short"], st["short"]["subs"]
+    ln = {"start": 0.0, "end": 1.0, "text": "逃げろ！逃げろ！", "speaker": "配信者", "emph": True}
+    ass = build_ass("short", st, {"id": "t"}, [ln], 2.0, "avatar")
+    ev = [l for l in ass.splitlines() if l.startswith("Dialogue: 1,")][-1]
+    x = int(re.search(r"\\pos\((\d+),", ev).group(1))
+    scale = int(re.findall(r"\\fscx(\d+)", ev)[-1])
+    half = 8 * sc["font_size"] * SAFE_GLYPH * scale / 100 / 2 + sc.get("outline_outer", 0)
+    left = cfg["safe"].get("left_px", 40)
+    assert x - half >= left - 1, (x, half, scale)
+    assert x + half <= cfg["size"][0] - cfg["safe"]["right_px"] + 1, (x, half, scale)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
