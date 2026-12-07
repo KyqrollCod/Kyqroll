@@ -215,8 +215,11 @@ def _font(dz, size):
 
 
 def _w(f, line):
+    # Measure exactly what _text_layer draws: a 『 or 』 whose partner is on the other line is drawn
+    # (12/7: 『ああ、／鶏の餌ね』 was measured without it and ran 230 px off the cover).
     d = ImageDraw.Draw(Image.new("L", (1, 1)))
-    return sum(d.textlength(s, font=_af(f, s)) for s, _ in _split_ascii(_runs(line.replace("『", "").replace("』", ""))))
+    return sum(d.textlength(s, font=_af(f, s))
+               for s, _ in _split_ascii([(s, k) for s, k in _runs(line) if s not in ("『", "』")]))
 
 
 def _fit(dz, lines, max_w, max_h, start):

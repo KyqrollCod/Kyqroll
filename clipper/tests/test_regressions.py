@@ -648,6 +648,18 @@ def test_telop_tones_filler_face_and_numbers():
     assert "\\fnDela Gothic One" in on[2] and "\\fn" not in off[2]
     assert "\\fscx66" not in off[0]
 
+def test_cover_headline_with_split_quotes_fits_the_frame():
+    # 『ああ、／鶏の餌ね』: each line keeps one bracket, which is drawn, so it must be measured too
+    from clipper.common import style
+    from clipper.thumb import _fit, _text_layer, design
+    dz = design(style(), "t:c01s", None, None, "caption")
+    for lines in (["『ああ、", "鶏の餌ね』"], ["『ヒラメを", "喰いに行きます』"]):
+        f, size = _fit(dz, lines, 1080 - 60, int(1920 * 0.27), 270)
+        for ln in lines:
+            layer, pad = _text_layer(ln, f, size, dz)
+            assert layer.width - 2 * pad <= 1020, (ln, size, layer.width - 2 * pad)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
