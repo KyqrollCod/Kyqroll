@@ -605,6 +605,11 @@ def test_segment_edge_inside_word_across_asr_pause():
     # a stretched ending (かな…あ, 1107 c06l 467.0) and janome's unknown kana runs are not words
     assert not splits_morpheme("選べるんじゃないかな", "あ、お金のマー")
     assert not splits_morpheme("好きでしょってそう", "なんだえ、待ってやば")
+    # the suggested boundary must itself pass (0926 c01s: 「福 0.6 s 井」 was offered and failed again)
+    fukui = ws((0.0, 0.3, "福"), (0.3, 0.5, "井、"), (0.7, 0.9, "ダ"), (0.9, 1.0, "メ"), (1.0, 1.3, "か"),
+               (1.3, 2.3, "福"), (2.9, 3.3, "井、"), (3.6, 4.2, "まあ"))
+    probs = edge_problems(fukui, [[0.0, 2.5]])
+    assert probs and probs[0][3] is not None and edge_problems(fukui, [[0.0, probs[0][3]]]) == [], probs
 
 
 def test_game_fades_are_a_warning_but_long_black_still_fails():

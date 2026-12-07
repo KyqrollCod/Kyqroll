@@ -252,13 +252,25 @@ def edge_problems(words, segments, gap=0.15, reach=8.0, pause=1.5):
         t = w["word"].strip()
         return bool(PUNCT_BREAK.search(t) or SOFT_BREAK.search(t))
 
+    def cut_ok(i):
+        # The same test the edge check applies below: a suggestion it would flag again is no use
+        # (0926 c01s: 福 0.4 s 井 was offered as "the nearest boundary" and failed the next build).
+        g = ws[i + 1]["start"] - ws[i]["end"]
+        if ends_clause(ws[i]):
+            return True
+        if g < 0.35:
+            return False
+        before = "".join(w["word"].strip() for w in ws[max(0, i - 5):i + 1])
+        after = "".join(w["word"].strip() for w in ws[i + 1:i + 7])
+        return not (g < pause and splits_morpheme(before, after))
+
     def nearest_boundary(t):
         best = None
         for i in range(len(ws) - 1):
             if abs(ws[i]["end"] - t) > reach:
                 continue
             g = ws[i + 1]["start"] - ws[i]["end"]
-            if ends_clause(ws[i]) or g >= 0.35:
+            if cut_ok(i):
                 at = round(ws[i]["end"] + min(g / 2, 0.15), 2)
                 if best is None or abs(at - t) < abs(best - t):
                     best = at
