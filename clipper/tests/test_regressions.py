@@ -625,6 +625,25 @@ def test_game_fades_are_a_warning_but_long_black_still_fails():
     r = check(v, "long", st, fade_ok=0.5)
     assert not get(r, "black_frames")[0]["ok"]
 
+
+def test_telop_tones_filler_face_and_numbers():
+    # owner 12/7: よいしょ・ふぅ are not content (small, faint); punch lines get the impact face;
+    # 60キル・3万円 stand out inside an ordinary line. telop_tones: false keeps the old look (A/B control).
+    from clipper.subs import build_ass, is_filler
+    assert is_filler("よいしょ") and is_filler("ふぅ…") and is_filler("えーと") and is_filler("んー")
+    assert not is_filler("え！？") and not is_filler("よし") and not is_filler("あのね") and not is_filler("上手い")
+    st = style()
+    lines = [{"start": 0.0, "end": 1.0, "text": "よいしょ", "filler": True, "speaker": "配信者"},
+             {"start": 1.0, "end": 2.0, "text": "来月は3万円です", "speaker": "配信者"},
+             {"start": 2.0, "end": 3.0, "text": "うち1丁前すぎだろ", "emph": True}]
+    on = [l for l in build_ass("short", st, {}, lines, 4.0, "letterbox").splitlines() if "SubInner" in l and l.startswith("Dialogue")]
+    off = [l for l in build_ass("short", st, {"telop_tones": False}, lines, 4.0, "letterbox").splitlines()
+           if "SubInner" in l and l.startswith("Dialogue")]
+    assert "\\fscx66" in on[0] and "\\alpha&H50&" in on[0]
+    assert "}3万円{" in on[1] and "}3万円{" not in off[1]
+    assert "\\fnDela Gothic One" in on[2] and "\\fn" not in off[2]
+    assert "\\fscx66" not in off[0]
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

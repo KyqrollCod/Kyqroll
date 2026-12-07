@@ -20,6 +20,16 @@ HANG = "、。，,．.！？!?…"
 # A full-width glyph of the telop font is this share of the ASS font size wide (measured 2026-12-07 on
 # a rendered Short: Zen Kaku Gothic New Black at 120 → 77.6 px per character). Width estimates use it.
 GLYPH = 0.65
+# Advance of a tone face relative to the telop face (measured with PIL on 来月の給料は3万円です: Rounded M+
+# Black 0.969 em, Dela Gothic One 0.989, Zen Old Mincho Black 0.961), for keeping rows inside the frame.
+FACE_ADVANCE = {"Dela Gothic One": 1.03, "Zen Old Mincho Black": 1.0}
+_NUM = re.compile(r"[0-9０-９][0-9０-９,，.．]*(?:万|千|百|億)?"
+                  r"(?:円|キル|デス|回|人|秒|分|時間|日|位|%|％|点|ダメージ|連勝|連敗|個|本|倍|L|kg|万)?")
+
+
+def number_colour(body, colour, fill):
+    """Colour each number with its unit (60キル、3万円) inside an ordinary telop row."""
+    return _NUM.sub(lambda m: f"{{\\1c{ass_color(colour)}}}{m.group(0)}{{\\1c{ass_color(fill)}}}", body)
 SAFE_GLYPH = 0.70   # measured advance of the shorts telop font, for keeping rows inside the frame
 
 
@@ -156,6 +166,18 @@ def is_note(text):
     return len(t) >= 2 and t[0] in "（(" and t[-1] in "）)"
 
 
+_FILLER = re.compile(r"(よいしょ|よっこいしょ|よっこらしょ|どっこいしょ|ふう|ふぅ|ふ|はあ|はぁ|ほい|えと|えっと|えー|え|あの|あ|うんうん|うん|ん|んん)+")
+
+
+def is_filler(text):
+    """A line that is only a filler or a breath (よいしょ、ふぅ…、えーと、んー). Not a reaction: anything
+    with ！ or ？ stays a normal line (「え！？」 is content)."""
+    t = re.sub(r"[\s、。…・〜~ーっッ]", "", str(text).replace("\\n", ""))
+    if not t or re.search(r"[！？!?]", t):
+        return False
+    return bool(_FILLER.fullmatch(t))
+
+
 def snap_to_speech(t, speech, limit, reach=2.5):
     """A telop that starts during silence moves to the next speech onset (within `reach`
     seconds and before `limit`). One that starts inside speech stays."""
@@ -228,6 +250,8 @@ def align_script(words, start, end, script, speech=None):
     out, warn, cur = [], [], 0
     for n, (emph, text, key, note, spk) in enumerate(items):
         ln = {"text": text, "start": None, "end": None}
+        if not emph and is_filler(text):
+            ln["filler"] = True     # shown small and faint when telop_tones is on (build_ass)
         if emph in ("shout", "whisper"):
             ln["tone"] = emph
             if emph == "shout":
@@ -624,6 +648,13 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
     if clip.get("hook_font") in fonts:
         imp = fonts[clip["hook_font"]][1]
     sc = dict(cfg["subs"])
+    # Telop tones (2026-12-07, owner's ideas): a filler or breath (よいしょ、ふぅ) is small and faint so it
+    # never competes with what is being said; '*' and '!' lines use the impact face; numbers with their
+    # unit (60キル、3万円) take the emphasis colour inside an ordinary line. `telop_tones: false` turns it
+    # off per clip (the control side of an A/B).
+    tones_on = clip.get("telop_tones", st.get("telop_tones", True)) is not False
+    tone_fonts = dict(sc.get("tone_fonts") or {})
+    tone_fonts.update(clip.get("tone_fonts") or {})
     if clip.get("telop_outline"):
         sc["outer_color"], sc["inner_color"] = clip["telop_outline"][0], clip["telop_outline"][1]
     doc = [_header(W, H)]
@@ -693,14 +724,21 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
         fill = (cfg["speakers"].get(ln.get("speaker") or "default") or _bank_color(ln.get("speaker"))
                 or cfg["speakers"].get("default"))
         tone = ln.get("tone")
+        if tones_on and ln.get("filler") and not tone:
+            tone = "whisper"
         scale = sc["emph_scale"] if ln.get("emph") else 100
         if tone == "shout":
             scale = int(sc["emph_scale"] * 1.18)
         elif tone == "whisper":
-            scale = 78
+            scale = int(sc.get("whisper_scale", 66)) if tones_on else 78
         fill = sc["emph_color"] if ln.get("emph") and not ln.get("speaker") else fill
         if tone == "shout" and not ln.get("speaker"):
             fill = sc.get("shout_color", "#FF5A4E")
+        if tone == "whisper" and tones_on:
+            fill = sc.get("whisper_color", "#DADADA")
+        kind = "shout" if tone == "shout" else "emph" if ln.get("emph") else None
+        face = fonts.get(tone_fonts.get(kind) or "", [None, None])[1] if (tones_on and kind) else None
+        adv = FACE_ADVANCE.get(face, 1.0) if face else 1.0
         x = cx
         if fmt == "short" and cfg.get("safe"):
             # Keep the caption clear of the Shorts like/comment column on the right: a row that
@@ -712,7 +750,7 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
             # (2026-12-07 1107 c05s: 「逃げろ！逃げろ！」 estimated 0.65 em ran 20 px off the left edge).
             peak = 1.12 if tone == "shout" else 1.0
             ol = 2 * sc.get("outline_outer", 0)
-            w = max(dw(r) for r in rows) * sc["font_size"] * SAFE_GLYPH * scale / 100 * peak + ol
+            w = max(dw(r) for r in rows) * sc["font_size"] * SAFE_GLYPH * adv * scale / 100 * peak + ol
             if w > (right - left):
                 scale = int(scale * (right - left - ol) / (w - ol))
                 w = right - left
@@ -721,7 +759,7 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
         elif fmt == "long":
             # Bigger long-video telops (reference channels): an emphasised full row must not run off
             # the 1920 px frame either.
-            w = max(dw(r) for r in rows) * sc["font_size"] * GLYPH * scale / 100 * (1.12 if tone == "shout" else 1.0)
+            w = max(dw(r) for r in rows) * sc["font_size"] * GLYPH * adv * scale / 100 * (1.12 if tone == "shout" else 1.0)
             if w > W - 80:
                 scale = int(scale * (W - 80) / w)
         pop = f"\\fscx{int(scale * 0.82)}\\fscy{int(scale * 0.82)}\\t(0,90,\\fscx{scale}\\fscy{scale})"
@@ -730,13 +768,22 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
                    f"\\t(0,70,\\fscx{int(scale * 1.12)}\\fscy{int(scale * 1.12)})\\t(70,150,\\fscx{scale}\\fscy{scale})")
         elif tone == "whisper":
             pop = f"\\fscx{scale}\\fscy{scale}\\alpha&H50&\\fad(120,0)"
+        if face:
+            pop = f"\\fn{face}" + pop
+        pop_out = pop_in = pop
+        if tone == "whisper" and tones_on:   # thinner outlines too, so the faint line stays light
+            pop_out += f"\\bord{max(3, int(sc.get('outline_outer', 14) * 0.55))}"
+            pop_in += f"\\bord{max(2, int(sc.get('outline_inner', 7) * 0.55))}"
         pos = f"\\an2\\pos({x},{bottom})"
         if fmt == "long" and ln.get("speaker") in carded:
             # a carded partner's line sits beside their icon at the top-left (biiino / V好き style)
             pos = f"\\an7\\pos({cx0 + csz + 24},{cy0 + int(csz * 0.12)})"
-        doc.append(_event(1, ln["start"], ln["end"], "SubOuter", f"{{{pos}{pop}}}{body}"))
+        doc.append(_event(1, ln["start"], ln["end"], "SubOuter", f"{{{pos}{pop_out}}}{body}"))
+        inner = body
+        if tones_on and not ln.get("emph") and tone != "whisper":
+            inner = number_colour(body, sc["emph_color"], fill)
         doc.append(_event(2, ln["start"], ln["end"], "SubInner",
-                          f"{{{pos}{pop}\\1c{ass_color(fill)}}}{body}"))
+                          f"{{{pos}{pop_in}\\1c{ass_color(fill)}}}{inner}"))
     return "".join(doc)
 
 

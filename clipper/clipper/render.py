@@ -640,7 +640,11 @@ def render_clip(wd, clip, st, gl, out_path, words):
     if bgm and str(bgm).lower() != "none" and gm_mode == "auto":
         from .gamemusic import music_spans
         spans = []
-        for a_, b_ in music_spans(wd, src, float(clip["start"]), float(clip["end"])):
+        # Only the kept segments: a summary that picks scenes from a 4-hour stream (1018 c04l, start 130
+        # → end 13976) ran the classifier over the whole window for over an hour before rendering.
+        segs = clip.get("segments") or [[clip["start"], clip["end"]]]
+        found = [s for a_, b_ in segs for s in music_spans(wd, src, float(a_), float(b_))]
+        for a_, b_ in found:
             oa, ob = mp.to_out_clamped(float(a_)), mp.to_out_clamped(float(b_))
             if ob - oa > 0.8:
                 spans.append((oa, ob))

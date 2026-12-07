@@ -55,6 +55,9 @@ short:
     outer_color: "#2A1A0A"
     emph_color: "#FFE600"
     emph_scale: 125
+    tone_fonts: {emph: dela, shout: dela}   # 2026-12-07 強調・叫びは極太の Dela Gothic（読みやすい書体だけ）
+    whisper_scale: 66     # よいしょ・ふぅ などの発語と `~` 行は小さく薄く
+    whisper_color: "#DADADA"
   speakers:               # 話者ごとの字幕色（align が 配信者/相手/読み上げ を自動で付ける。script の @配信者: などで上書き）
     default: "#FF8A1F"
     配信者: "#4FD4FF"
@@ -127,6 +130,9 @@ long:
     outer_color: "#2A1A0A"
     emph_color: "#FFE600"
     emph_scale: 125
+    tone_fonts: {emph: dela, shout: dela}   # 2026-12-07 強調・叫びは極太の Dela Gothic（読みやすい書体だけ）
+    whisper_scale: 66     # よいしょ・ふぅ などの発語と `~` 行は小さく薄く
+    whisper_color: "#DADADA"
   speakers:
     default: "#FF8A1F"
     配信者: "#4FD4FF"
