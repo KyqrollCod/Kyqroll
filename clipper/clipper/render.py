@@ -650,7 +650,10 @@ def render_clip(wd, clip, st, gl, out_path, words):
                 spans.append((oa, ob))
         cover = sum(b_ - a_ for a_, b_ in spans) / max(dur, 1.0)
         game_music.update(cover=round(cover, 3), spans_out=[[round(a_, 2), round(b_, 2)] for a_, b_ in spans])
-        if cover >= float(cfg.get("game_music_max_cover", 0.5)):
+        # A clip may raise this (game_music_max_cover: 1.0) to keep our BGM in the gaps between the
+        # game's songs: a menu-driven game with music only on some screens otherwise leaves dead air
+        # (0926 c05l, メアリ姫の奪還: 51 % game music, 10 silent spans → dead_air fail).
+        if cover >= float(clip.get("game_music_max_cover", cfg.get("game_music_max_cover", 0.5))):
             game_music["bgm_dropped"] = True
             print(f"  {clip.get('id')}: ゲーム内の曲が {cover * 100:.0f}% → 後付けBGMなし（ゲームの曲を活かす）")
             bgm = None
