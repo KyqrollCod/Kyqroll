@@ -260,6 +260,13 @@ def cmd_qc(a):
                       os.path.join(out_dir, f"{c['id']}_sheet.png"), getattr(a, "asr", None),
                       opening=float((reports.get(c["id"]) or {}).get("opening") or 0.0),
                       fade_ok=float(c.get("game_fades") or 0.0))   # e.g. CoD respawn fades: game_fades: 1.0
+        if c["id"] not in reports:
+            # Without the render report the coverage / quiet / opening checks below cannot run, and a
+            # PASS would only mean "the file plays" (10/18: a killed build left c03s at 22 % captions
+            # with a PASS). Rebuild the clip instead of re-running qc alone.
+            r["checks"].append({"name": "render_report", "ok": False, "hard": True,
+                                "detail": "out/render.json にこのクリップの書き出し記録がない（ビルドが途中で止まった？）"
+                                          "→ 字幕カバー率・無言区間・冒頭の一文を確かめられないので build し直す"})
         cc = (reports.get(c["id"]) or {}).get("caption_cover")
         if cc:   # 分析と改善.md §7 A/B: every word captioned, no long stretch without talk
             fmt_ = c.get("format", "short")
