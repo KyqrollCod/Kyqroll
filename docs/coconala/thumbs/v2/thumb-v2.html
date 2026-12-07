@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>thumbnail v2</title>
+<!-- Coconala listing thumbnail v2 (2026-12-07, spec §8b-2 change #1: thumbnail).
+     Shows the finished deliverable (real sample LPs on phones) instead of a wireframe.
+     Render at 1220x1240. Add #monitor for listing B. Phone images: v2/*.png (samples/ at 390px). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{--paper:#fbf6ee;--card:#fff;--ink:#2f2a26;--sub:#6b625a;--green:#3f7a5c;--peach:#f2c9a8}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1220px;height:1240px;overflow:hidden}
+  body{font-family:"Zen Maru Gothic",sans-serif;background:var(--paper);color:var(--ink);position:relative}
+  .frame{position:absolute;inset:36px;border:4px solid var(--ink);border-radius:48px;overflow:hidden}
+  .tag{position:absolute;left:68px;top:58px;font-size:38px;font-weight:700;background:var(--card);border:4px solid var(--ink);border-radius:999px;padding:8px 30px}
+  h1{position:absolute;left:68px;top:150px;font-size:100px;line-height:1.16;font-weight:900;letter-spacing:-.01em}
+  h1 em{font-style:normal;background:linear-gradient(transparent 60%,var(--peach) 60%)}
+  .phones{position:absolute;left:0;right:0;top:395px;height:560px}
+  .ph{position:absolute;width:290px;height:540px;border:6px solid var(--ink);border-radius:44px;background:#fff;overflow:hidden;box-shadow:0 14px 0 rgba(47,42,38,.12)}
+  .ph img{width:100%;display:block}
+  .p1{left:80px;top:36px;transform:rotate(-5deg)}
+  .p2{left:425px;top:0;z-index:2}
+  .p3{left:770px;top:36px;transform:rotate(5deg)}
+  .note{position:absolute;left:0;right:0;top:995px;text-align:center;font-size:30px;font-weight:700;color:var(--sub)}
+  .bar{position:absolute;left:0;right:0;bottom:0;height:110px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;gap:30px;font-size:48px;font-weight:900;border-top:4px solid var(--ink)}
+  .bar i{font-style:normal;opacity:.6}
+  .ribbon{display:none;position:absolute;right:-6px;top:50px;background:var(--green);color:#fff;font-size:46px;font-weight:900;padding:14px 40px 14px 50px;border-radius:999px 0 0 999px;border:4px solid var(--ink);border-right:none}
+  body.monitor .ribbon{display:block}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="tag">講師・コーチ・教室の方へ</div>
+  <div class="ribbon">モニター先着3名</div>
+  <h1>体験申込<em>LP</em>を、<br>通話なしで。</h1>
+  <div class="phones" aria-hidden="true">
+    <div class="ph p1"><img src="piano-kids.png" alt=""></div>
+    <div class="ph p2"><img src="english-coach.png" alt=""></div>
+    <div class="ph p3"><img src="career-coach.png" alt=""></div>
+  </div>
+  <p class="note">制作サンプル（教室・講師・料金はすべて架空）</p>
+  <div class="bar"><span>質問15問だけ</span><i>｜</i><span>72時間で初稿</span><i>｜</i><span>修正2回</span></div>
+</div>
+<script>
+  if (location.hash === "#monitor") document.body.classList.add("monitor");
+</script>
+</body>
+</html>

@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>体験レッスン当日の進め方シート</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#2b2622; --sub:#6b625a; --line:#e3d8c8; --accent:#3f7a5c; --warm:#fbf6ee; --mark:#fff2c4; --red:#a33a2b; }
+  * { box-sizing: border-box; }
+  body { font-family: "Yu Gothic", "YuGothic", "Meiryo", sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.75; margin: 0; }
+  h1 { font-size: 24pt; line-height: 1.35; margin: 0 0 6mm; }
+  h2 { font-size: 15pt; border-left: 6px solid var(--accent); padding: 1mm 0 1mm 4mm; margin: 0 0 5mm; page-break-after: avoid; }
+  h3 { font-size: 12pt; margin: 6mm 0 2mm; color: var(--accent); page-break-after: avoid; }
+  p { margin: 0 0 3mm; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .cover { height: 260mm; display: flex; flex-direction: column; justify-content: center; background: var(--warm); padding: 0 14mm; margin: -16mm -15mm 0; }
+  .cover .kicker { color: var(--accent); font-weight: 700; letter-spacing: .15em; font-size: 11pt; }
+  .cover h1 { font-size: 30pt; margin-top: 6mm; }
+  .cover .lead { font-size: 13pt; color: var(--sub); }
+  .cover ul { font-size: 11.5pt; margin-top: 8mm; }
+  .box { border: 1.5px solid var(--line); border-radius: 3mm; padding: 4mm 5mm; margin: 3mm 0 4mm; page-break-inside: avoid; }
+  .box.fill { background: #fffdf8; }
+  .box.ng { border-color: #e8c4bd; background: #fdf4f2; }
+  .box.ok { border-color: #bfd9c9; background: #f3f9f5; }
+  .tag { display: inline-block; font-size: 8.5pt; font-weight: 700; border-radius: 1mm; padding: 0 2mm; margin-right: 2mm; color: #fff; background: var(--accent); }
+  .tag.ng { background: var(--red); }
+  .blank { background: var(--mark); padding: 0 1mm; border-radius: 1mm; }
+  .q { font-weight: 700; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.8pt; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 2mm 2.5mm; vertical-align: top; text-align: left; }
+  th { background: var(--warm); font-weight: 700; }
+  .small { font-size: 9pt; color: var(--sub); }
+  ol, ul { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  .check li { list-style: none; margin-left: -6mm; }
+  .check li::before { content: "□ "; font-weight: 700; color: var(--accent); }
+  .flow { display: flex; gap: 2mm; margin: 2mm 0 4mm; }
+  .flow div { flex: 1; border: 1.5px solid var(--line); border-radius: 2mm; padding: 2mm; font-size: 9pt; text-align: center; background: #fff; }
+  .flow b { display: block; font-size: 10pt; color: var(--accent); }
+  .ex { border-left: 3px solid var(--line); padding-left: 4mm; margin: 2mm 0 4mm; }
+  .ex p { margin-bottom: 2mm; }
+  footer.note { margin-top: 6mm; font-size: 8.5pt; color: var(--sub); }
+
+  body { font-size: 9.6pt; line-height: 1.6; }
+  h2 { margin-bottom: 3mm; } h3 { margin: 3.5mm 0 1.5mm; }
+  .box { padding: 2.5mm 4mm; margin: 2mm 0 2.5mm; }
+  .box p { margin-bottom: 1.5mm; }
+  .cover .kicker { padding-left: 1mm; }
+</style>
+<style>
+  .fillrow { border-bottom: 1px solid #bbb; height: 8mm; }
+  .sheet td { height: 9mm; }
+  .sheet th { width: 26%; }
+  .script p { margin-bottom: 1.5mm; }
+  .who { font-weight: 700; color: var(--accent); margin-right: 1.5mm; }
+</style>
+</head>
+<body>
+<!-- 1 cover -->
+<section class="page cover">
+  <div class="kicker">TEMPLATE KIT ／ 講師・教室・コーチ向け</div>
+  <h1>体験レッスン<br>当日の進め方シート</h1>
+  <p class="lead">前日の準備から、迎え方・聞き方・小さな「できた」の作り方、<br>入会のご案内、終わったあとの連絡まで。1回分の流れを1冊に。</p>
+  <ul>
+    <li>当日の流れ7ステップと、30分・45分・60分のタイムテーブル</li>
+    <li>最初の5分で聞く8つの質問と、話し方の例</li>
+    <li>押し売りにならない「入会のご案内」の台本と、よくある返事への答え方</li>
+    <li>印刷して使える「体験レッスン当日シート」（記入用）</li>
+    <li>当日のお礼・3日後・入会されなかった方への連絡文例、チェックリスト</li>
+  </ul>
+  <p class="small" style="margin-top:14mm">記入例の教室名・講師名・金額・日付はすべて架空です。<br>このPDFの再配布・転売はご遠慮ください。</p>
+</section>
+
+<!-- 2 how to use -->
+<section class="page">
+  <h2>このシートの使い方</h2>
+  <p>体験レッスンは、生徒さんにとって<b>「この先生と続けられそうか」を確かめる時間</b>です。教える内容の良し悪しより、迎え方・聞き方・終わり方で印象が決まることがよくあります。このシートは、毎回の体験を同じ流れで進め、終わったあとに振り返るための台本とメモ帳です。</p>
+  <h3>当日の流れ（7ステップ）</h3>
+  <div class="flow">
+    <div><b>1. 準備</b>前日までに確認と連絡</div>
+    <div><b>2. 迎える</b>あいさつと今日の流れ</div>
+    <div><b>3. 聞く</b>目的・経験・不安</div>
+    <div><b>4. 体験</b>小さな「できた」を1つ</div>
+    <div><b>5. 振り返る</b>できたことを言葉に</div>
+    <div><b>6. 案内する</b>続け方と料金を1枚で</div>
+    <div><b>7. 見送る</b>お礼と次の連絡</div>
+  </div>
+  <h3>3つの原則</h3>
+  <ol>
+    <li><b>体験の主役は生徒さん。</b>先生が話す時間より、生徒さんが話す・手を動かす時間を長くします。</li>
+    <li><b>「できた」を1つ持ち帰ってもらう。</b>たくさん教えるより、1つだけ確実にできるようにします。</li>
+    <li><b>入会は、生徒さんが決めること。</b>案内は1回、はっきり。その場で決めなくてもよいと伝えます。</li>
+  </ol>
+  <h3>目次</h3>
+  <table>
+    <tr><th style="width:12%">ページ</th><th>内容</th></tr>
+    <tr><td>3</td><td>前日までの準備チェックリストと、予約確認の連絡</td></tr>
+    <tr><td>4</td><td>タイムテーブル（30分・45分・60分）</td></tr>
+    <tr><td>5</td><td>最初の5分：迎え方と8つの質問</td></tr>
+    <tr><td>6</td><td>体験の本体：小さな「できた」の作り方（教室の種類別の例）</td></tr>
+    <tr><td>7</td><td>振り返りと入会のご案内：台本と、よくある返事への答え方</td></tr>
+    <tr><td>8</td><td>記入用：体験レッスン当日シート</td></tr>
+    <tr><td>9</td><td>終わったあとの連絡文例と記録</td></tr>
+    <tr><td>10</td><td>避けたいこと・最終チェックリスト・ご注意</td></tr>
+  </table>
+</section>
+
+<!-- 3 prep -->
+<section class="page">
+  <h2>前日までの準備</h2>
+  <h3>チェックリスト</h3>
+  <ul class="check">
+    <li>予約の日時・場所（オンラインならURL）・持ち物を、前日までに連絡した</li>
+    <li>申込フォームの回答（目的・経験・希望）を読み、聞きたいことを2つメモした</li>
+    <li>今日の「できた」を1つ決めた（6ページ）</li>
+    <li>レッスンで使う教材・道具を、生徒さんの分も用意した</li>
+    <li>入会のご案内（料金・曜日・振替・退会のきまり）を1枚にまとめた</li>
+    <li>入会の申込方法（用紙・フォーム・LINEなど）をすぐ見せられるようにした</li>
+    <li>教室の入口・駐車場・トイレの案内を確認した（オンラインなら接続テスト）</li>
+    <li>当日シート（8ページ）を1枚印刷した</li>
+  </ul>
+  <h3>予約確認の連絡（前日）</h3>
+  <div class="box fill">
+    <p><span class="tag">短い版</span>LINE・メッセージ向け</p>
+    <p><span class="blank">○○</span>様<br>明日<span class="blank">12月10日（木）15:00</span>からの体験レッスン、お待ちしております。<br>場所：<span class="blank">○○教室（○○駅 徒歩5分）</span><br>持ち物：<span class="blank">筆記用具・動きやすい服装</span><br>ご都合が悪くなったときは、このメッセージにご返信ください。<br><span class="blank">講師名</span></p>
+  </div>
+  <div class="box fill">
+    <p><span class="tag">丁寧な版</span>メール向け</p>
+    <p><span class="blank">○○</span>様<br>このたびは体験レッスンにお申し込みいただき、ありがとうございます。<span class="blank">○○教室</span>の<span class="blank">講師名</span>です。<br>明日のご予約を、念のためご案内いたします。</p>
+    <p>日時：<span class="blank">12月10日（木）15:00〜15:45</span><br>場所：<span class="blank">住所／オンラインの場合はURL</span><br>持ち物：<span class="blank">○○</span><br>当日の流れ：はじめに5分ほどお話をうかがい、そのあと実際に<span class="blank">○○</span>を体験していただきます。</p>
+    <p>ご質問やご都合の変更は、このメールへのご返信でお知らせください。お会いできるのを楽しみにしております。</p>
+  </div>
+  <p class="small">日付・曜日・時刻は送る前にカレンダーで照合してください。</p>
+</section>
+
+<!-- 4 timetable -->
+<section class="page">
+  <h2>タイムテーブル</h2>
+  <p>時間の配分は目安です。どの長さでも、<b>「聞く」と「振り返り・ご案内」は削らない</b>のがポイントです。体験が延びたら、教える量を減らして調整します。</p>
+  <table>
+    <tr><th style="width:24%">ステップ</th><th>30分</th><th>45分</th><th>60分</th><th style="width:30%">ねらい</th></tr>
+    <tr><td>2. 迎える</td><td>2分</td><td>3分</td><td>3分</td><td>緊張をほどき、今日の流れを伝える</td></tr>
+    <tr><td>3. 聞く</td><td>5分</td><td>7分</td><td>10分</td><td>目的・経験・不安を知る</td></tr>
+    <tr><td>4. 体験</td><td>15分</td><td>23分</td><td>32分</td><td>小さな「できた」を1つ作る</td></tr>
+    <tr><td>5. 振り返る</td><td>3分</td><td>5分</td><td>6分</td><td>できたことを言葉にする</td></tr>
+    <tr><td>6. 案内する</td><td>4分</td><td>5分</td><td>7分</td><td>続け方・料金・申込方法を1回だけ</td></tr>
+    <tr><td>7. 見送る</td><td>1分</td><td>2分</td><td>2分</td><td>お礼と、このあとの連絡を伝える</td></tr>
+    <tr><th>合計</th><th>30分</th><th>45分</th><th>60分</th><th></th></tr>
+  </table>
+  <h3>「迎える」で伝えること（30秒で）</h3>
+  <div class="box ok script">
+    <p><span class="who">講師</span>今日はお越しいただきありがとうございます。<span class="blank">講師名</span>です。</p>
+    <p><span class="who">講師</span>最初に少しだけお話を聞かせてください。そのあと<span class="blank">25分</span>ほど実際に<span class="blank">○○</span>をやってみて、最後に教室のご案内をします。全部で<span class="blank">45分</span>くらいです。</p>
+    <p><span class="who">講師</span>今日は「試しにやってみる日」なので、うまくできなくて大丈夫です。</p>
+  </div>
+  <h3>子どもと保護者が一緒のとき</h3>
+  <ul>
+    <li>あいさつと体験は<b>お子さんに向けて</b>、料金や曜日の話は<b>保護者に向けて</b>話します。</li>
+    <li>「聞く」の質問は、まずお子さんに。答えにくそうなら保護者に補ってもらいます。</li>
+    <li>体験中は、保護者に見学していただく場所を決めておきます。</li>
+  </ul>
+  <h3>オンラインのとき</h3>
+  <ul>
+    <li>開始5分前に入室し、音声と画面共有を確認します。つながらないときの連絡先を事前に伝えておきます。</li>
+    <li>画面越しでは反応が見えにくいので、「ここまでで分かりにくいところはありますか」を区切りごとに入れます。</li>
+  </ul>
+</section>
+
+<!-- 5 first 5 minutes -->
+<section class="page">
+  <h2>最初の5分：迎え方と8つの質問</h2>
+  <p>体験の前に聞いておくと、教える内容を合わせられ、最後のご案内も自然になります。全部を聞く必要はありません。<b>◎の3つだけは必ず</b>聞きます。</p>
+  <table>
+    <tr><th style="width:6%"></th><th style="width:44%">質問</th><th>聞く理由・メモのコツ</th></tr>
+    <tr><td>◎</td><td>今日はどうして体験に来てみようと思われましたか？</td><td>きっかけ。生徒さんの言葉のまま書き留める</td></tr>
+    <tr><td>◎</td><td>続けたら、どんなふうになれたらうれしいですか？</td><td>目標。最後のご案内で使う</td></tr>
+    <tr><td>◎</td><td>これまでに習ったり、やってみたりしたことはありますか？</td><td>経験。体験の難しさを合わせる</td></tr>
+    <tr><td></td><td>やってみる前に、心配なことはありますか？</td><td>不安。体験中に先回りして解消する</td></tr>
+    <tr><td></td><td>通うとしたら、曜日や時間の希望はありますか？</td><td>空き枠の確認につなげる</td></tr>
+    <tr><td></td><td>ほかの教室も見ていらっしゃいますか？</td><td>聞きにくければ省略。比べている点が分かる</td></tr>
+    <tr><td></td><td>（子ども）好きなこと・得意なことは何？</td><td>例え話や題材選びに使う</td></tr>
+    <tr><td></td><td>（オンライン）お使いの機器と、練習できる場所は？</td><td>続けやすさの確認</td></tr>
+  </table>
+  <h3>話し方の例</h3>
+  <div class="box ok script">
+    <p><span class="who">講師</span>どうして体験に来てみようと思われましたか？</p>
+    <p><span class="who">生徒</span>仕事で英語のメールが増えて、少しでも話せるようになりたくて。</p>
+    <p><span class="who">講師</span>メールが増えてきたんですね。続けたら、どんなふうになれたらうれしいですか？</p>
+    <p><span class="who">生徒</span>会議で一言でも自分から話せたら……。</p>
+    <p><span class="who">講師</span>「会議で一言、自分から」ですね。今日はそのための最初の一歩を一緒にやってみましょう。</p>
+  </div>
+  <div class="box ng">
+    <p><span class="tag ng">避けたい</span>質問を続けて聞きすぎる／答えに対して「それなら絶対うちです」と結論を急ぐ／ほかの教室を悪く言う</p>
+  </div>
+  <p class="small">ポイント：生徒さんの言葉をそのまま繰り返すと、「ちゃんと聞いてもらえた」と伝わります。</p>
+</section>
+
+<!-- 6 core -->
+<section class="page">
+  <h2>体験の本体：小さな「できた」の作り方</h2>
+  <p>体験の時間で上達を約束することはできません。代わりに、<b>「今日ここまでできた」と本人が分かる小さなゴール</b>を1つ用意します。</p>
+  <h3>3つの型</h3>
+  <table>
+    <tr><th style="width:22%">型</th><th>やり方</th><th style="width:30%">向いている教室</th></tr>
+    <tr><td><b>1曲・1作品の一部</b></td><td>完成品の「最初の部分」だけを仕上げる</td><td>楽器・書道・絵・手芸・料理</td></tr>
+    <tr><td><b>1つの場面</b></td><td>実際に使う場面を1つだけ練習する</td><td>英会話・話し方・面接・コーチング</td></tr>
+    <tr><td><b>1つの道具・動き</b></td><td>基本の動きを1つ、最後まで通してやる</td><td>プログラミング・ダンス・スポーツ・PC</td></tr>
+  </table>
+  <h3>教室の種類別の例（すべて架空）</h3>
+  <table>
+    <tr><th style="width:20%">教室</th><th>今日の「できた」</th><th style="width:34%">持ち帰るもの</th></tr>
+    <tr><td>ピアノ</td><td>右手だけで、好きな曲の最初の4小節を弾く</td><td>弾いたところの楽譜（指番号つき）</td></tr>
+    <tr><td>英会話</td><td>会議で使う一言（「1つ質問してもいいですか」）を3通り言える</td><td>今日の表現メモ</td></tr>
+    <tr><td>書道</td><td>名前の1文字を、手本を見ながら清書する</td><td>清書した半紙</td></tr>
+    <tr><td>プログラミング</td><td>画面のキャラクターを、キーで動かす</td><td>作ったもののスクリーンショット</td></tr>
+    <tr><td>料理</td><td>だしをとって、みそ汁を1杯つくる</td><td>分量と手順のメモ</td></tr>
+    <tr><td>コーチング</td><td>今の悩みを1行の「目標」に言い換える</td><td>書き出した目標の1行</td></tr>
+  </table>
+  <h3>進め方のコツ</h3>
+  <ol>
+    <li><b>最初にゴールを見せる。</b>「今日はここまでやります」と、できあがりの形を先に見せます。</li>
+    <li><b>説明は短く、すぐやってみる。</b>説明1つにつき、生徒さんが1回手を動かす順で進めます。</li>
+    <li><b>直すところは1回に1つ。</b>気になる点が多くても、いちばん効くところだけ伝えます。</li>
+    <li><b>途中でほめるのは「事実」。</b>「上手」より「さっきより指がそろっています」。</li>
+    <li><b>持ち帰るものを渡す。</b>家でもう一度思い出せる形（メモ・作品・写真）にします。</li>
+  </ol>
+</section>
+
+<!-- 7 guide -->
+<section class="page">
+  <h2>振り返りと入会のご案内</h2>
+  <h3>振り返り（できたことを言葉に）</h3>
+  <div class="box ok script">
+    <p><span class="who">講師</span>今日は最初の4小節を、右手で最後まで弾けましたね。最初は指が止まっていたところも、3回目には止まらずに弾けていました。</p>
+    <p><span class="who">講師</span>やってみて、どうでしたか？　難しかったところはありましたか？</p>
+  </div>
+  <h3>入会のご案内（台本）</h3>
+  <p>ご案内は<b>1回だけ、はっきり</b>。「最初の5分」で聞いた目標の言葉を使うと、押しつけではなく続きの提案になります。</p>
+  <div class="box fill script">
+    <p><span class="who">講師</span>最初に「<span class="blank">会議で一言、自分から話せたら</span>」とおっしゃっていましたね。続けていただく場合は、<span class="blank">月3回・1回45分</span>で、<span class="blank">会議でよく使う表現</span>から順に練習していきます。</p>
+    <p><span class="who">講師</span>料金と曜日はこちらの1枚にまとめています。<span class="blank">（ご案内の紙を渡す）</span>月謝は<span class="blank">月○円（税込）</span>、空いている枠は<span class="blank">火曜19時と土曜10時</span>です。</p>
+    <p><span class="who">講師</span>今日決めていただかなくて大丈夫です。持ち帰ってご検討いただいて、<span class="blank">LINE</span>でお返事をいただければ枠をお取りします。</p>
+  </div>
+  <h3>よくある返事への答え方</h3>
+  <table>
+    <tr><th style="width:30%">生徒さんの返事</th><th>答え方の例</th></tr>
+    <tr><td>少し考えてみます</td><td>「もちろんです。ご案内の紙に申込方法を書いています。気になることがあれば、いつでもご連絡ください」（引き止めない）</td></tr>
+    <tr><td>続けられるか不安です</td><td>「どんなところが不安ですか？」と1つ聞き、振替や休会のきまりなど、事実で答える</td></tr>
+    <tr><td>料金が思ったより高いです</td><td>回数・時間・含まれるもの（教材・振替）を落ち着いて説明する。その場で値引きはしない</td></tr>
+    <tr><td>ほかの教室とも比べたいです</td><td>「ぜひ比べてください。比べるときは、通いやすさと先生との相性も見てみてください」</td></tr>
+    <tr><td>今日申し込みます</td><td>申込方法を案内し、初回の日時・持ち物・月謝の支払い方をその場で確認する</td></tr>
+  </table>
+  <p class="small">料金・振替・退会のきまりは、口頭だけでなく紙やページでも渡しておくと、あとの行き違いを防げます。</p>
+</section>
+
+<!-- 8 sheet -->
+<section class="page">
+  <h2>記入用：体験レッスン当日シート</h2>
+  <p class="small">1回の体験につき1枚。終わったらすぐ、5分で書き込みます。個人情報が書かれるので、保管場所を決めておきましょう。</p>
+  <table class="sheet">
+    <tr><th>日付・時間</th><td>　　　年　　月　　日（　）　　：　　〜　　：　　</td></tr>
+    <tr><th>お名前（呼び方）</th><td></td></tr>
+    <tr><th>どこで知ったか</th><td>□ホームページ　□紹介　□チラシ　□SNS　□その他（　　　　）</td></tr>
+    <tr><th>きっかけ（本人の言葉）</th><td></td></tr>
+    <tr><th>なりたい姿（本人の言葉）</th><td></td></tr>
+    <tr><th>経験</th><td></td></tr>
+    <tr><th>不安・心配</th><td></td></tr>
+    <tr><th>希望の曜日・時間</th><td></td></tr>
+    <tr><th>今日の「できた」</th><td></td></tr>
+    <tr><th>つまずいたところ</th><td></td></tr>
+    <tr><th>ご案内への反応</th><td>□その場で申込　□検討中（返事の目安：　　月　　日）　□見送り</td></tr>
+    <tr><th>このあとの連絡</th><td>□当日のお礼　　月　　日　□3日後　　月　　日　□その他</td></tr>
+    <tr><th>次の体験で変えること</th><td></td></tr>
+  </table>
+</section>
+
+<!-- 9 after -->
+<section class="page">
+  <h2>終わったあとの連絡</h2>
+  <h3>当日のお礼（その日のうちに）</h3>
+  <div class="box fill">
+    <p><span class="blank">○○</span>様<br>今日は体験レッスンにお越しいただき、ありがとうございました。<span class="blank">最初の4小節を最後まで弾けたところ</span>、とても良かったです。<br>ご案内の紙に申込方法を書いています。ご不明な点があれば、このメッセージにご返信ください。<br><span class="blank">講師名</span></p>
+  </div>
+  <h3>3日後（検討中の方へ、1回だけ）</h3>
+  <div class="box fill">
+    <p><span class="blank">○○</span>様<br>先日は体験レッスンにお越しいただき、ありがとうございました。<br>お伝えしていた<span class="blank">火曜19時</span>の枠は、<span class="blank">12月20日</span>まで空けてお待ちしています。ほかの曜日をご希望でしたら、お知らせください。<br>ご検討のうえ、お返事をいただければ幸いです。</p>
+  </div>
+  <h3>入会されなかった方へ（返事をもらったとき）</h3>
+  <div class="box fill">
+    <p><span class="blank">○○</span>様<br>ご連絡ありがとうございます。承知いたしました。<br>体験でお会いできてうれしかったです。またいつか機会がありましたら、お気軽にお声がけください。<br><span class="blank">講師名</span></p>
+  </div>
+  <h3>記録しておくこと</h3>
+  <ul>
+    <li>体験の数・入会の数・入会までの日数を、月ごとに数えておくと、改善の手がかりになります。</li>
+    <li>「どこで知ったか」を集計すると、どの案内に力を入れるべきかが見えてきます。</li>
+    <li>見送りの理由が分かったときは、当日シートの「次の体験で変えること」に1行書きます。</li>
+  </ul>
+  <p class="small">返事がないときに何度も連絡すると、負担に感じる方もいます。追いかけの連絡は1回までを目安にします。</p>
+</section>
+
+<!-- 10 checklist -->
+<section class="page">
+  <h2>避けたいこと・最終チェックリスト</h2>
+  <h3>避けたいこと</h3>
+  <table>
+    <tr><th style="width:50%">避けたい</th><th>代わりに</th></tr>
+    <tr><td>体験の大半を、教室や先生の紹介に使う</td><td>紹介は「迎える」で30秒。残りは生徒さんが手を動かす時間に</td></tr>
+    <tr><td>「必ず上達します」「○か月で話せます」と約束する</td><td>今日できたこと（事実）と、続けたときの進め方を伝える</td></tr>
+    <tr><td>その場で入会を何度も勧める・今日だけの値引きで決めさせる</td><td>ご案内は1回。決めるのは後日でもよいと伝える</td></tr>
+    <tr><td>直すところを一度にたくさん伝える</td><td>いちばん効く1つだけ。ほかはメモして次回に</td></tr>
+    <tr><td>ほかの教室・先生を悪く言う</td><td>自分の教室のやり方を、事実で説明する</td></tr>
+    <tr><td>料金やきまりを口頭だけで伝える</td><td>1枚の紙・ページにまとめて渡す</td></tr>
+  </table>
+  <h3>最終チェックリスト（当日の終わりに）</h3>
+  <ul class="check">
+    <li>生徒さんが話す・手を動かす時間のほうが長かった</li>
+    <li>「できた」を1つ、本人が分かる形で持ち帰ってもらった</li>
+    <li>振り返りで、できたことを事実で伝えた</li>
+    <li>入会のご案内は1回、料金・曜日・申込方法を紙で渡した</li>
+    <li>その場で決めなくてよいと伝えた</li>
+    <li>当日シートを書いた</li>
+    <li>その日のうちにお礼を送った</li>
+    <li>検討中の方への連絡日を決めた（1回まで）</li>
+  </ul>
+  <h3>ご注意</h3>
+  <ul class="small">
+    <li>記入例の教室名・講師名・金額・日付・会話はすべて架空です。ご自身の教室のきまりに合わせてお使いください。</li>
+    <li>このシートは進め方の一例で、入会や上達を保証するものではありません。</li>
+    <li>当日シートには個人情報が含まれます。保管と処分の方法を決めてお使いください。</li>
+    <li>構成・文例の作成に生成AIを補助として使っています。</li>
+    <li>ご購入者さまご本人（ご自身の教室・事業）での利用に限ります。PDFの再配布・転売はご遠慮ください。</li>
+  </ul>
+</section>
+</body>
+</html>
