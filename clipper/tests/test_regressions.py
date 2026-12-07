@@ -632,6 +632,8 @@ def test_telop_tones_filler_face_and_numbers():
     from clipper.subs import build_ass, is_filler
     assert is_filler("よいしょ") and is_filler("ふぅ…") and is_filler("えーと") and is_filler("んー")
     assert not is_filler("え！？") and not is_filler("よし") and not is_filler("あのね") and not is_filler("上手い")
+    # a drawn-out vowel is surprise, not a breath: keep it at full size
+    assert not is_filler("えーーー") and not is_filler("はぁ〜〜") and not is_filler("うーーん")
     st = style()
     lines = [{"start": 0.0, "end": 1.0, "text": "よいしょ", "filler": True, "speaker": "配信者"},
              {"start": 1.0, "end": 2.0, "text": "来月は3万円です", "speaker": "配信者"},

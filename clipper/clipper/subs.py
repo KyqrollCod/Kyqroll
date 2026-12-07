@@ -171,8 +171,12 @@ _FILLER = re.compile(r"(よいしょ|よっこいしょ|よっこらしょ|ど�
 
 def is_filler(text):
     """A line that is only a filler or a breath (よいしょ、ふぅ…、えーと、んー). Not a reaction: anything
-    with ！ or ？ stays a normal line (「え！？」 is content)."""
-    t = re.sub(r"[\s、。…・〜~ーっッ]", "", str(text).replace("\\n", ""))
+    with ！ or ？ stays a normal line (「え！？」 is content), and so does a drawn-out vowel
+    (「えーーー」「はぁ〜〜」): two or more ー/〜 in a row is surprise, not a breath."""
+    raw = str(text).replace("\\n", "")
+    if re.search(r"[ー〜~～]{2,}", raw):
+        return False
+    t = re.sub(r"[\s、。…・〜~～ーっッ]", "", raw)
     if not t or re.search(r"[！？!?]", t):
         return False
     return bool(_FILLER.fullmatch(t))
