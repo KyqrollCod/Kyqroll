@@ -346,8 +346,15 @@ def cmd_align(a):
         if not c.get("script") or (keep and c["id"] not in keep):
             continue
         s0, s1 = float(c["start"]), float(c["end"])
+        # Script lines can only be in the kept segments. Searching the whole start..end window of a
+        # summary (1018 c04l: 130 → 13976 s) lost a line after 19 min of unscripted talk between two
+        # segments; the words outside the segments are noise to the matcher.
+        segs_ = [(float(x), float(y)) for x, y in (c.get("segments") or [[s0, s1]])]
+
+        def _in_segs(ws_):
+            return [w for w in ws_ if any(w["end"] > x - 1.0 and w["start"] < y + 1.0 for x, y in segs_)]
         speech = speech_spans(c.get("source") or src, s0, s1)
-        lines, warn = align_script(words, s0, s1, c["script"], speech)
+        lines, warn = align_script(_in_segs(words), s0, s1, c["script"], speech)
         c["subs"] = lines
         if ml:   # timing from three estimates on the voice-only stem (see align_ctc.combine_timing)
             from .align_ctc import combine_timing, ctc_starts
@@ -356,7 +363,7 @@ def cmd_align(a):
             with gpu_lock("声の分離と時刻合わせ"):
                 v = vocals(wd, c.get("source") or src, s0, s1)
                 vw = vocal_words(wd, v, s0, s1)
-                lines_w, _ = align_script(vw, s0, s1, c["script"], None)
+                lines_w, _ = align_script(_in_segs(vw), s0, s1, c["script"], None)
                 est_w = [(float(x["start"]), float(x["end"])) if x.get("_m") else None for x in lines_w]
                 est_c = ctc_starts(lines, v, s0, s0, s1)
             timing += [dict(t, clip=c["id"]) for t in combine_timing(lines, est_w, est_c, speech_on(v, s0), s0, s1)]
