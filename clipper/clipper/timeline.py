@@ -208,7 +208,30 @@ def splits_word(before, after):
     return False
 
 
-def edge_problems(words, segments, gap=0.15, reach=8.0):
+def splits_morpheme(before, after):
+    """True when a cut between `before` and `after` lands inside one morpheme (あ|なた, や|りましょう).
+    Unlike splits_word, a particle after the cut does not count: after a real pause (俺…|の) that is
+    how people talk."""
+    from .subs import NO_WORD_START
+    if NO_WORD_START.match(after):
+        return True
+    tk = _tokenizer()
+    if tk is None or not before or not after:
+        return False
+    at = 0
+    for t in tk.tokenize(before + after):
+        at += len(t.surface)
+        if at == len(before):
+            return False
+        if at > len(before):
+            # A stretched ending (かな…|あ → なあ) is not a word, and an unknown run of kana that
+            # janome glued together (ょってそうなんだえ) says nothing about where words end.
+            return (t.part_of_speech.split(",")[0] not in ("助詞", "助動詞")
+                    and str(getattr(t, "node_type", "")).lower() != "unknown")
+    return False
+
+
+def edge_problems(words, segments, gap=0.15, reach=8.0, pause=1.5):
     """Explicit segment edges that cut inside running speech (2026-12-06: c06l/c05l/c04l edges
     clipped word tails; the audio and the first telop both started mid-word).
 
@@ -250,6 +273,10 @@ def edge_problems(words, segments, gap=0.15, reach=8.0):
             prev, nxt = ws[i - 1], ws[i]
             before = "".join(w["word"].strip() for w in ws[max(0, i - 6):i])
             after = "".join(w["word"].strip() for w in ws[i:i + 6])
-            if nxt["start"] - prev["end"] < gap and not ends_clause(prev) and splits_word(before, after):
+            g = nxt["start"] - prev["end"]
+            # ASR also puts pauses inside one word (12/7: あ 1.1 s なた, や 0.5 s りましょう): a cut
+            # there still splits the word, so inside-one-morpheme cuts count up to `pause` s.
+            if not ends_clause(prev) and ((g < gap and splits_word(before, after))
+                                          or (g < pause and splits_morpheme(before, after))):
                 out.append((t, before[-10:], after[:10], nearest_boundary(t)))
     return out

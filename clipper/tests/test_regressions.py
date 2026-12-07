@@ -580,6 +580,30 @@ def test_segment_edge_inside_word_stops_build():
         assert not splits_word("あんまりないんですけど", "ただまあ地域的に")
         assert not splits_word("ハイジャックじゃん", "OKなになに")
 
+
+def test_segment_edge_inside_word_across_asr_pause():
+    # 2026-12-07: the ASR put a 1.1 s pause inside あなた (nekuro c05l 2033.4|2034.5) and 0.5 s inside
+    # やりましょう (ibuki c01l 691.63); the gap-only rule let both edges through, the telop split the word.
+    from clipper.timeline import edge_problems, splits_morpheme, _tokenizer
+    if _tokenizer() is None:
+        return
+    def ws(*items):
+        return [{"start": a, "end": b, "word": w} for a, b, w in items]
+    anata = ws((1.8, 2.0, "思った"), (2.0, 2.3, "けど"), (2.3, 3.2, "あ"), (4.3, 4.5, "なた"),
+               (4.5, 4.7, "どう"), (4.7, 4.9, "だった"))
+    assert [p[0] for p in edge_problems(anata, [[0.0, 3.4]])] == [3.4]
+    yari = ws((0.2, 0.5, "という"), (0.5, 0.8, "所存"), (0.8, 1.0, "で"), (1.0, 1.3, "ござ"), (1.3, 1.5, "る"), (1.5, 2.3, "や"), (2.8, 2.9, "り"), (2.9, 3.3, "ましょう"))
+    assert [p[0] for p in edge_problems(yari, [[0.0, 2.6]])] == [2.6]
+    assert edge_problems(yari, [[0.0, 1.52]]) == []                 # after ござる
+    # a long pause is a real stop, and a particle after a pause is how people talk
+    late = ws((1.0, 1.3, "けど"), (1.3, 1.6, "あ"), (3.5, 3.7, "なた"))
+    assert edge_problems(late, [[0.0, 2.5]]) == []
+    assert not splits_morpheme("俺", "の背中")
+    assert splits_morpheme("ござるや", "りましょう")
+    # a stretched ending (かな…あ, 1107 c06l 467.0) and janome's unknown kana runs are not words
+    assert not splits_morpheme("選べるんじゃないかな", "あ、お金のマー")
+    assert not splits_morpheme("好きでしょってそう", "なんだえ、待ってやば")
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
