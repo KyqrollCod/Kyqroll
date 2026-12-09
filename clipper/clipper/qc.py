@@ -106,6 +106,74 @@ def asr_sync(path, ass_path, model="medium"):
     return (ok / checked if checked else 1.0), bad
 
 
+_FACE_FILES = {}
+
+
+def _face(st, family, size):
+    """PIL font at the size libass really draws `family` at: libass scales a face so ascent + descent
+    equal the ASS size, i.e. em = size * unitsPerEm / (winAscent + winDescent)."""
+    from PIL import ImageFont
+    from .common import fonts_dir
+    if not _FACE_FILES:
+        from fontTools.ttLib import TTFont
+        d = fonts_dir(st)
+        for f in os.listdir(d):
+            if f.lower().endswith((".ttf", ".otf")):
+                try:
+                    t = TTFont(os.path.join(d, f), lazy=True)
+                    name = t["name"].getDebugName(1)
+                    o = t["OS/2"]
+                    _FACE_FILES[name] = (os.path.join(d, f), t["head"].unitsPerEm / (o.usWinAscent + o.usWinDescent))
+                except Exception:
+                    pass
+    path, ratio = _FACE_FILES.get(family) or _FACE_FILES.get(st["font_telop"]) or next(iter(_FACE_FILES.values()))
+    return ImageFont.truetype(path, max(1, round(size * ratio)))
+
+
+def _caption_frame_checks(txt, fmt, st, W, add):
+    """Owner 2026-12-08 (long videos: captions too big, too long, off the frame, too fast).
+    caption_width: every caption row's drawn width (real font metrics, largest \\fscx, outline) stays
+    inside the frame, and for long videos inside 80 % of it. caption_pace (long only): a caption is on
+    screen 1.0 s or more and asks at most 9 characters a second; more than 10 % of lines over is a fail."""
+    styles = {}
+    for m in re.finditer(r"^Style: ([^,]+),([^,]+),(\d+),(?:[^,]*,){13}(\d+)", txt, re.M):
+        styles[m.group(1)] = (m.group(2), int(m.group(3)), int(m.group(4)))
+    limit = W * (0.80 if fmt == "long" else 1.0)
+    over, off, pace, n = [], [], [], 0
+    for m in re.finditer(r"^Dialogue: \d+,([^,]+),([^,]+),(SubOuter|Eyecatch),[^,]*,\d+,\d+,\d+,[^,]*,(.*)$", txt, re.M):
+        a, b, sty, body = m.groups()
+        if "\\p1" in body or sty not in styles:
+            continue
+        family, size, outline = styles[sty]
+        tags = "".join(re.findall(r"\{([^}]*)\}", body))
+        fn = re.findall(r"\\fn([^\\}]+)", tags)
+        sc = [int(v) for v in re.findall(r"\\fscx(\d+)", tags)]
+        bo = re.findall(r"\\bord(\d+)", tags)
+        text = re.sub(r"\{[^}]*\}", "", body)
+        rows = [r for r in text.split("\\N") if r]
+        if not rows:
+            continue
+        ft = _face(st, fn[-1] if fn else family, size)
+        w = max(ft.getlength(r) for r in rows) * (max(sc) / 100 if sc else 1.0) + 2 * int(bo[-1] if bo else outline)
+        label = f"{a[2:]}『{text.replace(chr(92) + 'N', '')[:12]}』{w:.0f}px"
+        if w > W:
+            off.append(label)
+        elif w > limit:
+            over.append(label)
+        if sty == "SubOuter":
+            n += 1
+            d = _ts(b) - _ts(a)
+            chars = len(re.sub(r"\s", "", text.replace("\\N", "")))
+            if d < 1.0 or chars / max(d, 0.01) > 9.0:
+                pace.append(f"{a[2:]}『{text.replace(chr(92) + 'N', '')[:10]}』{d:.1f}秒{chars}字")
+    lim_txt = f"画面幅の80%＝{limit:.0f}px" if fmt == "long" else f"画面幅 {W}px"
+    add("caption_width", not off and not over,
+        f"画面からはみ出す {len(off)}行・{lim_txt}を超える {len(over)}行 {(off + over)[:3]}")
+    if fmt == "long" and n:
+        add("caption_pace", len(pace) <= n * 0.10,
+            f"速すぎる字幕 {len(pace)}/{n}行（1.0秒未満か毎秒9字超。1割まで） {pace[:3]}")
+
+
 def check(path, fmt, st, ass_path=None, sheet_path=None, asr_model=None, opening=0.0, fade_ok=0.0):
     """opening: seconds of channel intro/teaser at the start (its designed fades are not defects).
     fade_ok: black spans up to this long are the game's own fades (respawn, loading), a warning only."""
@@ -207,6 +275,9 @@ def check(path, fmt, st, ass_path=None, sheet_path=None, asr_model=None, opening
             # The like/comment column only covers the lower right; reference channels run big
             # captions under it, so this is a warning, not a failure.
             add("safe_area_right", not right, f"{len(right)}件 {right[:3]}（右端{limit_x}px以内）", hard=False)
+
+    if ass_path and os.path.exists(ass_path):
+        _caption_frame_checks(open(ass_path, encoding="utf-8").read(), fmt, st, W, add)
 
     if asr_model and ass_path and os.path.exists(ass_path):
         score, bad = asr_sync(path, ass_path, asr_model)

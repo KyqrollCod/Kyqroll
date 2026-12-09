@@ -665,6 +665,26 @@ def test_cover_headline_with_split_quotes_fits_the_frame():
             assert layer.width - 2 * pad <= 1020, (ln, size, layer.width - 2 * pad)
 
 
+def test_late_original_moves_earlier_only_when_ctc_agrees():
+    # 1018 c04l 2026-12-08: in game noise the original estimate was 0.4-0.8 s LATE; W and CTC both
+    # pointed earlier (QC heard 「ーいとしとれー突っ切る」 under 「ちょーいと失礼…」).
+    from clipper.align_ctc import combine_timing
+    def mk():
+        return [{"start": 10.7, "end": 12.0, "text": "ちょーいと失礼"}, {"start": 14.0, "end": 15.0, "text": "次"}]
+    lines = mk()
+    combine_timing(lines, [(10.16, 11.5), None], [(10.54, 11.6), None], None, 0.0, 20.0)
+    assert lines[0]["start"] == 10.16, lines[0]                    # W + CTC agree → earlier
+    lines = mk()   # the speech detector misses the soft onset under game noise: no snap back
+    combine_timing(lines, [(10.16, 11.5), None], [(10.54, 11.6), None], [(10.6, 13.0), (14.0, 15.0)], 0.0, 20.0)
+    assert lines[0]["start"] == 10.16, lines[0]
+    lines = mk()
+    combine_timing(lines, [(10.16, 11.5), None], [None, None], None, 0.0, 20.0)
+    assert lines[0]["start"] == 10.7, lines[0]                     # W alone may be stretched early → keep
+    lines = mk()
+    combine_timing(lines, [(10.16, 11.5), None], [(11.6, 12.0), None], None, 0.0, 20.0)
+    assert lines[0]["start"] == 10.7, lines[0]                     # CTC far after W → disagree → keep
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

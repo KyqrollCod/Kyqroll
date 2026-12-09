@@ -86,10 +86,18 @@ def combine_timing(lines, est_w, est_c, speech, clip_start, clip_end, too_early=
         src, s, e = "O", old, old_e
         if w is not None and w[0] - old > late_ok:
             src, s, e = "W", w[0], max(w[1], old_e)
+        elif w is not None and c is not None and old - w[0] > late_ok and 0.0 <= c[0] - w[0] <= 0.9:
+            # The original can also be LATE (1018 c04l, game noise: QC heard 「ーいとしとれー突っ切る」
+            # under 「ちょーいと失礼…」). Move earlier only when CTC agrees with W: CTC lands just
+            # after W (its usual late bias). A W stretched early after a pause has no such CTC.
+            # No snap: two estimates agree the voice starts here; the speech detector misses soft
+            # onsets under game noise and pulled these back to the late original (12/8 v3: 0.06 s).
+            src, s, e = "W+C", w[0], max(w[1], old_e)
         elif w is None and c is not None and c[0] - old > 0.5:
             # CTC runs 0.2-1 s late: keep a margin, never earlier than the original.
             src, s, e = "C", max(old, c[0] - 0.25), max(c[1], old_e)
-        s = snap_to_speech(s, speech, max(s + 0.3, e - 0.2)) if speech else s
+        if speech and src != "W+C":
+            s = snap_to_speech(s, speech, max(s + 0.3, e - 0.2))
         ln["start"], ln["end"] = s, max(e, s + 0.3)
         # Still showing in silence > 0.7 s before anyone speaks (beyond the snap's reach): the
         # estimates disagree and a person should check it (an early telop can spoil the joke).

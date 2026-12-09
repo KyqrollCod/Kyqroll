@@ -120,16 +120,19 @@ long:
   card: {size: 170, x: 36, y: 30, show_name: false}    # コラボ相手の丸アイコン（左上）。その人の字幕はアイコンの右に出る（biiino / V好きの一般人 型）
   background: "#000000"
   subs:
-    font_size: 150        # 参考チャンネル準拠 2026-12-07: 1行が画面の高さの約9%（字面約97px）。旧 80（字面52px）/20字。オーナー 11-21: 大きく、少し上に
+    font_size: 120        # 2026-12-08 オーナー「でかい・長い・はみ出す」: 150→120（1字 約86px）。参考の横型は1字 約120px・1行10〜13字・幅84%以下
     bottom_y: 960         # 下端。YouTube のシークバーと操作ボタン（下約80px）に被らない高さ
-    max_chars_per_line: 18
+    max_chars_per_line: 13   # 2026-12-08: 18→13（参考の横型は10〜13字）。長い発話は続けて出る複数のテロップに分ける
+    max_width_ratio: 0.80    # 2026-12-08: 1行は画面幅の80%まで（QC caption_width で不合格）
+    min_on_sec: 1.0          # 2026-12-08「字幕が早い」: 1秒未満の字幕は隣とまとめるか1秒残す（QC caption_pace）
+    max_cps: 9.0             # 毎秒9字を超える字幕も隣とまとめる
     max_lines: 2
     outline_inner: 7
     outline_outer: 14
     inner_color: "#FFFFFF"
     outer_color: "#2A1A0A"
     emph_color: "#FFE600"
-    emph_scale: 125
+    emph_scale: 110       # 2026-12-08: 横型の強調は拡大を控えめに（色で強調）
     tone_fonts: {emph: dela, shout: dela}   # 2026-12-07 強調・叫びは極太の Dela Gothic（読みやすい書体だけ）
     whisper_scale: 66     # よいしょ・ふぅ などの発語と `~` 行は小さく薄く
     whisper_color: "#DADADA"
@@ -145,7 +148,10 @@ long:
     ゾム: "#2ECC55"
     トントン: "#FF4040"
     話者: "#FFFFFF"
-  auto_se: true
+  auto_se: false          # 2026-12-08 オーナー「効果音が意味わからん所で鳴る」: 横型は自動の効果音なし。台本の se: だけ
+  auto_punch: false       # 2026-12-08: 横型は自動ズーム・自動強調色もなし（人が zoom: で選んだ所だけ）
+  teaser: false           # 2026-12-08: 横型の自動の先出しはやめる（作るなら clip の teaser_spans で文の頭から人が選ぶ）
+  require_script: true    # 2026-12-08: 横型は人が聞いて直した台本（script）が必須。自動文字起こしだけの横型は QC 不合格
   bgm: chill_223am       # 横型の土台は落ち着いた曲（曲リストの「横型の土台OK」）。盛り上がる所は bgm_spots
   bgm_db: -30             # 横型はさらに控えめに（ゲーム音が主役）
   label:                  # 左上の常時ラベル（ゲーム名・局面など）

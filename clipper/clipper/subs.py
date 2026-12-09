@@ -17,9 +17,11 @@ SOFT_BREAK = re.compile(r"[、,，]$")
 
 
 HANG = "、。，,．.！？!?…"
-# A full-width glyph of the telop font is this share of the ASS font size wide (measured 2026-12-07 on
-# a rendered Short: Zen Kaku Gothic New Black at 120 → 77.6 px per character). Width estimates use it.
-GLYPH = 0.65
+# A full-width glyph of the telop font is this share of the ASS font size wide. libass scales a face so
+# that its ascent + descent equal the font size, so the advance is unitsPerEm / (winAscent + winDescent):
+# Rounded M+ Black 1000/1395 = 0.717 (checked 2026-12-08 on a rendered long frame: 17 characters at 150
+# drew 1839 px with the outline). The old 0.65 came from Zen Kaku Gothic and let long rows run off the frame.
+GLYPH = 0.717
 # Advance of a tone face relative to the telop face (measured with PIL on 来月の給料は3万円です: Rounded M+
 # Black 0.969 em, Dela Gothic One 0.989, Zen Old Mincho Black 0.961), for keeping rows inside the frame.
 FACE_ADVANCE = {"Dela Gothic One": 1.03, "Zen Old Mincho Black": 1.0}
@@ -328,6 +330,60 @@ def display_rules(out, start, end):
             ln["end"] = max(ln["end"], nxt)
         ln["start"], ln["end"] = round(max(start, ln["start"]), 2), round(min(end, ln["end"]), 2)
     return out
+
+
+def _too_fast(ln, min_on, max_cps):
+    d = ln["end"] - ln["start"]
+    return d < min_on or len(re.sub(r"\s", "", ln["text"])) / max(d, 0.01) > max_cps
+
+
+def pace_lines(lines, min_on, max_cps, max_chars, max_lines, dur):
+    """Long videos (owner 2026-12-08 「字幕が早い」): a caption shorter than `min_on` seconds or faster
+    than `max_cps` chars/s joins its neighbour (same speaker, under 0.4 s apart, still within the
+    rows), otherwise it stays on screen until `min_on` (never over the next caption). Output time.
+    Returns (lines, number merged)."""
+    out = [dict(ln) for ln in lines]
+    merged, i = 0, 0
+
+    def join(a, b):
+        ta, tb = a["text"], b["text"]
+        if "\n" not in ta and "\n" not in tb and rw(ta) <= max_chars and rw(tb) <= max_chars:
+            text = ta + "\n" + tb
+        else:
+            text = ta.replace("\n", "") + tb.replace("\n", "")
+            if not fits(text, max_chars, max_lines):
+                return None
+        ln = dict(a if len(ta) >= len(tb) else b)
+        ln.update(text=text, start=a["start"], end=b["end"],
+                  emph=a.get("emph") or b.get("emph"), tone=a.get("tone") or b.get("tone"))
+        return ln
+
+    while i < len(out):
+        ln = out[i]
+        if _too_fast(ln, min_on, max_cps) and not ln.get("speaker") == "読み上げ":
+            for j in (i + 1, i - 1):
+                if not 0 <= j < len(out):
+                    continue
+                a, b = (ln, out[j]) if j > i else (out[j], ln)
+                if a.get("speaker") != b.get("speaker") or b["start"] - a["end"] > 0.4:
+                    continue
+                m = join(a, b)
+                if m is None:
+                    continue
+                lo = min(i, j)
+                out[lo:lo + 2] = [m]
+                merged += 1
+                i = lo
+                break
+            else:
+                i += 1
+            continue
+        i += 1
+    for k, ln in enumerate(out):
+        if ln["end"] - ln["start"] < min_on:
+            nxt = out[k + 1]["start"] if k + 1 < len(out) else dur
+            ln["end"] = round(max(ln["end"], min(nxt, ln["start"] + min_on)), 2)
+    return out, merged
 
 
 def _phrases(text):
@@ -767,9 +823,13 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
         elif fmt == "long":
             # Bigger long-video telops (reference channels): an emphasised full row must not run off
             # the 1920 px frame either.
-            w = max(dw(r) for r in rows) * sc["font_size"] * GLYPH * adv * scale / 100 * (1.12 if tone == "shout" else 1.0)
-            if w > W - 80:
-                scale = int(scale * (W - 80) / w)
+            # Owner 2026-12-08: no row wider than 80% of the frame (reference channels stay under ~84%).
+            ol = 2 * sc.get("outline_outer", 0)
+            limit = W * float(sc.get("max_width_ratio", 0.80))
+            w = (max(dw(r) for r in rows) * sc["font_size"] * GLYPH * adv * scale / 100
+                 * (1.12 if tone == "shout" else 1.0) + ol)
+            if w > limit:
+                scale = int(scale * (limit - ol) / (w - ol))
         pop = f"\\fscx{int(scale * 0.82)}\\fscy{int(scale * 0.82)}\\t(0,90,\\fscx{scale}\\fscy{scale})"
         if tone == "shout":     # overshoot then settle, slightly tilted
             pop = (f"\\frz-2\\fscx{int(scale * 0.6)}\\fscy{int(scale * 0.6)}"
@@ -877,9 +937,12 @@ def chapter_events(chapters, duration, cfg, W, H):
             out.append(_event(8, a, e, "Chapter",
                               f"{{\\an7\\pos(0,{by})\\p1\\bord0\\shad0\\1c{ass_color(ch['eyecatch_band'])}\\1a&H38&"
                               f"\\fad(120,220)}}m 0 0 l {W} 0 l {W} {band_h} l 0 {band_h}{{\\p0}}"))
+            # the card title stays inside 80% of the frame too (Dela Gothic One advances 0.691 of the size)
+            ew = dw(c["title"]) * ch["eyecatch_size"] * 0.70 + 2 * ch["eyecatch_outline"]
+            es = min(100, int(100 * (W * 0.80) / ew))
             out.append(_event(9, a, e, "Eyecatch",
-                              f"{{\\an5\\pos({W // 2},{H // 2})\\fad(120,220)\\fscx80\\fscy80"
-                              f"\\t(0,160,\\fscx100\\fscy100)}}{title}"))
+                              f"{{\\an5\\pos({W // 2},{H // 2})\\fad(120,220)\\fscx{int(es * 0.8)}\\fscy{int(es * 0.8)}"
+                              f"\\t(0,160,\\fscx{es}\\fscy{es})}}{title}"))
     return out
 
 

@@ -139,9 +139,12 @@ def cmd_render(a):
         if c.get("format") == "long":
             local = os.path.join(ROOT, "config", "local.yaml")
             intro = c.get("intro", pkg.get("intro", (load_yaml(local) or {}).get("long_intro") if os.path.exists(local) else None))
-            if intro or c.get("teaser", True):
+            # Owner 2026-12-08: the automatic punchline teaser cut sentences mid-way in the first seconds.
+            # Off by default for long videos (style.yaml long.teaser); a clip may still turn it on.
+            teaser = c.get("teaser", pkg.get("teaser", st["long"].get("teaser", True)))
+            if intro or teaser:
                 from .render import add_opening
-                add_opening(out, r, intro, out, st, teaser=c.get("teaser", pkg.get("teaser", True)))
+                add_opening(out, r, intro, out, st, teaser=teaser)
         elif c.get("cold_open"):
             # Shorts: show the topic sentence first, then the story from the start (分析と改善.md §8:
             # the swipe is decided on the first sentence). Source seconds; must lie in a kept range.
@@ -286,6 +289,12 @@ def cmd_qc(a):
             nf = int((reports.get(c["id"]) or {}).get("filled_lines") or 0)
             r["checks"].append({"name": "filled_lines", "ok": nf == 0, "hard": False,
                                 "detail": f"台本にない発話を自動字幕で補完 {nf}行（out/{c['id']}_fill.txt を校正して台本へ）"})
+        if c.get("format") == "long" and st["long"].get("require_script", False):
+            # Owner 2026-12-08: a long video captioned only from the automatic transcript put
+            # half-heard filler on screen. A long needs a script an editor listened to and corrected.
+            ns = len(c.get("script") or [])
+            r["checks"].append({"name": "scripted_long", "ok": ns >= 20, "hard": True,
+                                "detail": f"台本 {ns}行（横型は人が聞いて直した script が必須・20行以上）"})
         ol = (reports.get(c["id"]) or {}).get("open_line")
         if ol and c.get("format", "short") == "short":   # 分析と改善.md §8: the swipe is decided here
             r["checks"].append({"name": "opening_line", "ok": ol["ok"], "hard": True,
@@ -387,8 +396,9 @@ def cmd_align(a):
         for t in timing:
             by[t["src"]] = by.get(t["src"], 0) + 1
         later = [t for t in timing if t["after"] - t["before"] > 0.3]
+        sooner = [t for t in timing if t["before"] - t["after"] > 0.3]
         print(f"  時刻合わせ: 声だけWhisper {by.get('W', 0)}行・強制アライメント {by.get('C', 0)}行・従来 {by.get('O', 0)}行"
-              f" ／ 早すぎた行を {len(later)}行 遅らせて修正")
+              f" ／ 早すぎた行を {len(later)}行 遅らせ、遅すぎた行を {len(sooner)}行 早めて修正")
     if not getattr(a, "no_speakers", False) and ml and (spec.get("package") or {}).get("speaker_gender"):
         from .common import gpu_lock
         with gpu_lock("話者判定"):

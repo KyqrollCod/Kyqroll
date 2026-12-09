@@ -390,6 +390,12 @@ def render_clip(wd, clip, st, gl, out_path, words):
         sp = mp.span(float(ln["start"]), float(ln["end"]))
         if sp:
             lines.append({**ln, "start": sp[0], "end": sp[1]})
+    if sc_.get("min_on_sec"):   # long (owner 2026-12-08 「字幕が早い」): no caption under 1 s / over 9 chars/s
+        from .subs import pace_lines
+        lines, merged = pace_lines(lines, float(sc_["min_on_sec"]), float(sc_.get("max_cps", 9.0)),
+                                   sc_["max_chars_per_line"], sc_.get("max_lines", 2), dur)
+        if merged:
+            print(f"  {clip.get('id')}: 短すぎる字幕 {merged}行を隣の行とまとめた")
 
     if fmt == "short" and layout in ("avatar", "stack"):
         base_av = dict(cfg.get("avatar") or {})
@@ -404,7 +410,7 @@ def render_clip(wd, clip, st, gl, out_path, words):
         zooms.append({"scale": float(z.get("scale", 1.18)), "out_start": o,
                       "out_end": min(dur, o + float(z.get("dur", 1.5))),
                       "style": z.get("style", "punch"), "focus": z.get("focus")})
-    if clip.get("auto_punch", True) and lines:
+    if clip.get("auto_punch", cfg.get("auto_punch", True)) and lines:   # long: off (owner 2026-12-08)
         ae, az = auto_punch(lines, zooms, dur, fmt, cfg)
         if ae or az:
             print(f"  {clip.get('id')}: 反応の強い行に 強調色 {ae}行・ズーム {az}か所 を自動で追加")
@@ -437,7 +443,10 @@ def render_clip(wd, clip, st, gl, out_path, words):
     # Half-open [a, b): a closed range would keep one extra frame per cut on the frame grid.
     sel = tree_expr((f"gte(t\\,{a - 0.5 / fps:.6f})*lt(t\\,{b - 0.5 / fps:.6f})" for a, b in rel), "+")
     asel = tree_expr((f"gte(t\\,{a:.6f})*lt(t\\,{b:.6f})" for a, b in rel), "+")
-    g.append(f"[0:v]fps={fps},select='{sel}',setpts=N/{fps}/TB[cv]")
+    # gamma: brighten a dark source (3D horror games) before any layout crop. 1.0 = unchanged.
+    gam = float(clip.get("gamma", 1.0))
+    eq = f",eq=gamma={gam:.2f}" if abs(gam - 1.0) > 1e-3 else ""
+    g.append(f"[0:v]fps={fps},select='{sel}',setpts=N/{fps}/TB{eq}[cv]")
     if info["has_audio"]:
         # 1 ms audio frames make the cut sample-accurate enough, and 8 ms fades at every seam
         # (a product of ramps around each boundary) avoid clicks.
@@ -488,11 +497,17 @@ def render_clip(wd, clip, st, gl, out_path, words):
         g.append(_zoomed("base", W, H, zooms, "comp", tuple(clip.get("zoom_focus", (0.5, 0.4)))))
     elif layout == "split":
         sp = cfg["split"]
-        face_h = sp["face_h"]
-        g.append("[cv]split=2[cv1][cv2]")
-        g.append(_fill("cv1", clip.get("face_rect", sp["face"]), W, face_h, sw, sh, "face"))
-        g.append(_fill("cv2", clip.get("game_rect", sp["game"]), W, H - face_h, sw, sh, "game0"))
-        g.append(_zoomed("game0", W, H - face_h, zooms, "game", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
+        face_h = int(clip.get("face_h", sp["face_h"])) // 2 * 2   # per clip: a bigger face wipe (owner 2026-12-08)
+        if clip.get("game_rect") == "background":
+            # Lower part plain: the whole game sits on top (e.g. a 4:3 RPG with its own text box) and
+            # any crop of it for the lower part would show the map scrolling behind the captions.
+            g.append(_fill("cv", clip.get("face_rect", sp["face"]), W, face_h, sw, sh, "face"))
+            g.append(f"color=c=0x{bg}:s={W}x{H - face_h}:r={fps}:d={dur:.3f},setsar=1[game]")
+        else:
+            g.append("[cv]split=2[cv1][cv2]")
+            g.append(_fill("cv1", clip.get("face_rect", sp["face"]), W, face_h, sw, sh, "face"))
+            g.append(_fill("cv2", clip.get("game_rect", sp["game"]), W, H - face_h, sw, sh, "game0"))
+            g.append(_zoomed("game0", W, H - face_h, zooms, "game", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
         g.append("[face][game]vstack=inputs=2,setsar=1[comp]")
     elif layout in ("avatar", "stack"):
         # avatar: blurred game fills the canvas, the game itself sits in a band near the top, and the
@@ -828,6 +843,10 @@ def render_clip(wd, clip, st, gl, out_path, words):
     report["punch"] = {"emph": sum(1 for ln in lines if ln.get("emph") or ln.get("tone") == "shout"),
                        "zoom": len(zooms), "per_min": round(60 / max(dur, 1), 3)}
     report["emph_out"] = [[round(ln["start"], 2), round(ln["end"], 2)] for ln in lines if ln.get("emph")]
+    # Where every sound effect and zoom lands (output time, before any opening is added), so a reviewer
+    # can check each cue against the line it belongs to (owner 2026-12-08: SE in meaningless places).
+    report["se_out"] = [[round(o, 2), os.path.basename(p)] for p, o, _ in se_items]
+    report["zoom_out"] = [[round(z["out_start"], 2), z.get("style")] for z in zooms]
     report["open_line"] = opening_line(lines)
     report["ranges"] = ranges
     if fmt == "short":   # a cold open moves lines to the front: open_line is recomputed from these

@@ -76,6 +76,10 @@ def test_end_to_end():
         short.update(hook="一点読みで国士無双ロン!?", band_text="雀魂×役満", title="テスト")
         long_.update(label="【雀魂】東2局", thumbnail_text="バケモノ役満『国士無双』",
                      start=max(0, PEAK - 140), end=PEAK + 140)
+        # A long needs an editor's script (style.yaml long.require_script, owner 2026-12-08). The
+        # synthetic stream stands in with its draft lines.
+        texts = [s["text"] for s in long_.get("subs") or []] or ["テスト"]
+        long_["script"] = (texts * 20)[:max(20, len(texts))]
         variants = [short, dict(short, id="c01s_split", layout="split"),
                     dict(short, id="c01s_crop", layout="crop", hook="", band_text=""), long_]
         assert short["subs"], "draft has no subtitles"
