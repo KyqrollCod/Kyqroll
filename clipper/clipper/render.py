@@ -516,10 +516,18 @@ def render_clip(wd, clip, st, gl, out_path, words):
         # stack: the whole game on top and a zoomed detail of it (`stack_focus` [x, y, w, h], 0..1)
         # filling the lower panel: the HUD, a kill feed, a character, the scoreboard.
         av = clip["_av"]
-        g.append("[cv]split=3[cvb][cvg][cvd]" if layout == "stack" else "[cv]split=2[cvb][cvg]")
+        src_lbl, gsw, gsh = "cv", sw, sh
+        if clip.get("view_rect") and layout == "avatar":
+            # Shorts too: show only the game area of a stream layout (e.g. OMORI inside a purple
+            # stream frame at 47% width), so the game band fills the width. [x, y, w, h], 0..1.
+            x_, y_, w_, h_ = (min(max(float(v), 0.0), 1.0) for v in clip["view_rect"])
+            gsw, gsh = max(2, int(sw * w_) // 2 * 2), max(2, int(sh * h_) // 2 * 2)
+            g.append(f"[cv]crop={gsw}:{gsh}:{int(sw * x_)}:{int(sh * y_)}[cvr]")
+            src_lbl = "cvr"
+        g.append(f"[{src_lbl}]split=3[cvb][cvg][cvd]" if layout == "stack" else f"[{src_lbl}]split=2[cvb][cvg]")
         g.append(f"[cvb]scale={W}:{H}:force_original_aspect_ratio=increase:flags=bilinear,crop={W}:{H},"
                  f"boxblur={av['bg_blur']}:2,eq=brightness=-{av['bg_dim']},setsar=1[bgv]")
-        vw, vh = W, int(W * sh / sw) // 2 * 2
+        vw, vh = W, int(W * gsh / gsw) // 2 * 2
         gz = float(av.get("game_zoom", 1.0))
         if gz > 1.0:   # a taller game band: scale up and trim the sides
             zh = int(vh * gz) // 2 * 2
@@ -553,10 +561,18 @@ def render_clip(wd, clip, st, gl, out_path, words):
             y0 = H - ah + int(av["bottom_overflow"])
             host = [ln for ln in lines if ln.get("speaker") in (clip.get("avatar_speaker", "配信者"), None, "default")]
 
+            have = {os.path.splitext(f)[0] for f in os.listdir(fdir) if f.endswith(".png")}
+
             def _face(ln):
+                # Optional faces (an official expression set has more than the six basic ones) are used
+                # only when the folder has them: cry, angry, panic, question (?).
                 txt, tone = ln.get("text", ""), ln.get("tone")
-                if re.search(r"笑|[wｗ]{2}|はは|ハハ|ふふ|草", txt):
-                    return "laugh"
+                opt = [("laugh", r"笑|[wｗ]{2}|はは|ハハ|ふふ|草"), ("cry", r"泣|つら|辛い|悲し|しくしく"),
+                       ("angry", r"怒|キレ|ふざけ|ムカ|許さ"), ("panic", r"やば|ヤバ|焦|まず[いっ]|マズ|助けて"),
+                       ("question", r"[?？]\s*$")]
+                for k, rx in opt:
+                    if (k == "laugh" or k in have) and re.search(rx, txt):
+                        return k
                 if tone == "shout":
                     return "shock"
                 if tone == "whisper":
@@ -573,7 +589,8 @@ def render_clip(wd, clip, st, gl, out_path, words):
             yexpr = (f"{y0}+8*sin(2*PI*0.8*t)-{hop}*abs(sin(2*PI*3.2*t))*min(1\\,{talk_all})"
                      f"+520*max(0\\,(0.35-t)/0.35)")
             xexpr = f"{av['x']}+14*sin(2*PI*16*t)*min(1\\,{shout})"
-            special = [k for k in ("laugh", "shock", "excited", "quiet") if spans.get(k)]
+            special = [k for k in ("laugh", "shock", "excited", "quiet", "cry", "angry", "panic", "question")
+                       if spans.get(k)]
             any_special = tree_expr([tree_expr(spans[k], "+") for k in special], "+") or "0"
             flap = "lt(mod(t*7\\,2)\\,1)"   # mouth open half the time while talking
             enables = {k: tree_expr(spans[k], "+") for k in special}
