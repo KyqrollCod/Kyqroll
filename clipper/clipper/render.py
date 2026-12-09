@@ -541,7 +541,59 @@ def render_clip(wd, clip, st, gl, out_path, words):
             cur_stack = "comp0"
         cur_av = cur_stack
         art = clip.get("avatar") if layout == "avatar" or clip.get("stack_avatar") else None
-        if art:
+        faces = clip.get("avatar_faces") if layout == "avatar" else None
+        if faces:
+            # A drawn character that moves (owner 2026-12-10, reference @rada_8oku: 「キャラを動かしたり
+            # 見せ方を工夫してる」). `avatar_faces: <folder under assets/images>` holding normal / talk /
+            # excited / laugh / shock / quiet .png. Each host line picks a face: laugh (笑/ww/はは), shock
+            # (! shout), excited (* emphasis), quiet (~ whisper), else the mouth flaps between talk and
+            # normal. Motion: slides in at the start, breathes when idle, hops while talking, shakes on a shout.
+            fdir = _asset(faces, "images")
+            ah = int(av["height"])
+            y0 = H - ah + int(av["bottom_overflow"])
+            host = [ln for ln in lines if ln.get("speaker") in (clip.get("avatar_speaker", "配信者"), None, "default")]
+
+            def _face(ln):
+                txt, tone = ln.get("text", ""), ln.get("tone")
+                if re.search(r"笑|[wｗ]{2}|はは|ハハ|ふふ|草", txt):
+                    return "laugh"
+                if tone == "shout":
+                    return "shock"
+                if tone == "whisper":
+                    return "quiet"
+                if tone or ln.get("emph"):
+                    return "excited"
+                return "talk"
+            spans = {}
+            for ln in host:
+                spans.setdefault(_face(ln), []).append(f"between(t\\,{ln['start']:.3f}\\,{ln['end']:.3f})")
+            talk_all = tree_expr((f"between(t\\,{ln['start']:.3f}\\,{ln['end']:.3f})" for ln in host), "+") or "0"
+            shout = tree_expr(spans.get("shock", []), "+") or "0"
+            hop = float(av.get("talk_bob", 0)) or 22.0
+            yexpr = (f"{y0}+8*sin(2*PI*0.8*t)-{hop}*abs(sin(2*PI*3.2*t))*min(1\\,{talk_all})"
+                     f"+520*max(0\\,(0.35-t)/0.35)")
+            xexpr = f"{av['x']}+14*sin(2*PI*16*t)*min(1\\,{shout})"
+            special = [k for k in ("laugh", "shock", "excited", "quiet") if spans.get(k)]
+            any_special = tree_expr([tree_expr(spans[k], "+") for k in special], "+") or "0"
+            flap = "lt(mod(t*7\\,2)\\,1)"   # mouth open half the time while talking
+            enables = {k: tree_expr(spans[k], "+") for k in special}
+            plain = tree_expr(spans.get("talk", []), "+") or "0"
+            enables["talk"] = f"min(1\\,{plain})*{flap}"
+            enables["normal"] = f"1-min(1\\,{any_special})-min(1\\,{plain})*{flap}"
+            cur_f = cur_stack
+            for k, en in enables.items():
+                path = os.path.join(fdir, f"{k}.png")
+                if not os.path.exists(path):
+                    continue
+                inputs += ["-loop", "1", "-i", path]
+                fi = len([x for x in inputs if x == "-i"]) - 1
+                flip = ",hflip" if av.get("flip") else ""
+                g.append(f"[{fi}:v]scale=-1:{ah}:flags=lanczos,format=rgba{flip}[face_{k}]")
+                g.append(f"[{cur_f}][face_{k}]overlay=x='{xexpr}':y='{yexpr}':eval=frame:"
+                         f"enable='gt({en}\\,0)':shortest=1[cf_{k}]")
+                cur_f = f"cf_{k}"
+            cur_av = cur_f
+        elif art:
             inputs += ["-loop", "1", "-i", _asset(art, "images")]
             idx_av = len([x for x in inputs if x == "-i"]) - 1
             ah = int(av["height"])
@@ -554,6 +606,19 @@ def render_clip(wd, clip, st, gl, out_path, words):
             g.append(f"[{idx_av}:v]scale=-1:{ah}:flags=lanczos,format=rgba{flip}[avi]")
             g.append(f"[{cur_stack}][avi]overlay=x={av['x']}:y='{yexpr}':eval=frame:shortest=1[comp1]")
             cur_av = "comp1"
+        # Wipe: the streamer's round icon over the game's lower-left corner for the whole clip, so a
+        # still game screen still shows who is talking (owner 2026-12-09, らっだぁ shorts: 「動きのない
+        # ゲームだと味気ない。アイコンを字幕と一緒にワイプみたいに」). `wipe: {icon, size, x, y, color}`.
+        wp = clip.get("wipe")
+        if wp and wp.get("icon"):
+            wsz = int(wp.get("size", av.get("wipe_size", 250)))
+            png = make_card(wp["icon"], wp.get("color", "#4FD4FF"), wsz, os.path.join(tmp, "wipe.png"))
+            inputs += ["-loop", "1", "-i", png]
+            wi = len([x for x in inputs if x == "-i"]) - 1
+            wx = int(wp.get("x", av.get("wipe_x", 28)))
+            wy = int(wp.get("y", av.get("wipe_y", int(av["game_y"]) + vh - wsz - 12)))
+            g.append(f"[{cur_av}][{wi}:v]overlay=x={wx}:y={wy}:shortest=1[cwipe]")
+            cur_av = "cwipe"
         # Partner / chat-TTS badges while they speak (left side, clear of the YouTube UI).
         badges = []
         for who, label, colkey in ((clip.get("partner_speaker", "相手"), clip.get("partner_name"), "相手"),
@@ -574,7 +639,10 @@ def render_clip(wd, clip, st, gl, out_path, words):
         g.append(f"[{cur_av}]null[comp]")
     else:  # letterbox
         band = cfg["band"]
-        max_h = cfg["hook"]["y"] - 20 - cfg["video_y"]      # never run into the bottom text area
+        hk_y = cfg["hook"]["y"]
+        # never run into the text below: the hook when it sits under the video, else the captions
+        max_h = ((hk_y - 20 - cfg["video_y"]) if hk_y > cfg["video_y"]
+                 else (H - cfg["safe"]["bottom_px"] - 250 - cfg["video_y"]))
         vw, vh = W, int(W * sh / sw) // 2 * 2
         if vh > max_h:                                      # tall/vertical source: fit by height
             vh = max_h // 2 * 2

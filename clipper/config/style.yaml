@@ -36,9 +36,9 @@ short:
     outline_color: "#111111"
     outline: 9
     font_size: 112
-  video_y: 650            # letterbox 時の横画面の上端
-  hook:                   # 下部の大きなオチ・煽り文
-    y: 1320
+  video_y: 560            # letterbox 時の横画面の上端
+  hook:                   # 大きな見出し。2026-12-09 オーナー「見出しは1番上で良くない？」で下部(1320)→最上部
+    y: 200
     font_size: 120
     color: "#FFFFFF"
     outline_color: "#000000"
@@ -93,6 +93,8 @@ short:
     standard: {}          # ゲーム上・立ち絵右下に大きく
     big_game: {game_zoom: 1.3, game_y: 300, height: 760, x: 470, subs_bottom_y: 1330, badge: {x: 36, y: 1380, size: 210}}   # ゲームを大きく、立ち絵は小さめ
     left: {x: -190, badge: {x: 690, y: 1290, size: 230}}   # 立ち絵を左に（反転はしない。flip: true で反転も可）
+    wipe: {game_zoom: 1.18, game_y: 380, hook_y: 110, subs_bottom_y: 1440, wipe_size: 250, wipe_x: 28, badge: {x: 812, y: 395, size: 240}}   # 立ち絵なし・配信者アイコンのワイプ（ゲーム左下）。見出しは最上部、字幕はショートの UI（下約440px・右約140px）より上（オーナー 2026-12-09）
+    blob: {game_zoom: 1.2, game_y: 235, hook_y: 70, subs_bottom_y: 1150, height: 720, x: 170, bottom_overflow: -80, talk_bob: 22, badge: {x: 812, y: 250, size: 220}}   # 描いたキャラ（avatar_faces）を下に大きく。ゲームは上に大きく。参考 @rada_8oku（オーナー 2026-12-10）
     small: {game_y: 430, height: 620, x: 560, bottom_overflow: 40, hook_y: 110, subs_bottom_y: 1330, badge: {x: 36, y: 1380, size: 210}}   # ゲーム中央・立ち絵は右下に小さく
   stack:                  # layout: stack（上にゲーム全体、下にゲームの一部を拡大した窓）
     game_y: 250
@@ -102,14 +104,14 @@ short:
     focus: [0.30, 0.25, 0.40, 0.50]   # 拡大する範囲 [x, y, w, h]（0〜1）。クリップの stack_focus で指定
     frame_color: "#37E0FF"
     hook_y: 40
-    subs_bottom_y: 1500
+    subs_bottom_y: 1440   # 2026-12-09 1500→1440（ショートの UI の上）
     badge: {x: 36, y: 1290, size: 230}
   auto_se: true           # 強調行=pop、ズーム=whoosh、keep=impact、読み上げ=ding を自動で付ける
   bgm: comical            # comical / tension / none（clips.src.yaml の package.bgm やクリップの bgm で上書き）
   bgm_db: -27             # BGM の音量（オーナー 2026-11-23: あくまで背景。声が出ている間はさらに自動で下がる）
   card: {size: 270, x: 36, gap: 14, show_name: false}   # コラボ相手の丸アイコン（声の登録で名前が付いた行）。字幕の上・左。avatar/stack では badge の位置。名前札はなし（オーナー 2026-12-06: アイコンで分かる）
-  safe:                   # YouTube ショートのUIに隠れる領域（ここに文字を置かない）
-    bottom_px: 300
+  safe:                   # YouTube ショートのUIに隠れる領域（ここに文字を置かない）。2026-12-09 オーナー「字幕の位置にYouTubeのUIが来る」: 300→440（タイトル・チャンネル名・音源の行は下約440px）
+    bottom_px: 440
     right_px: 140
 
 long:
