@@ -115,10 +115,38 @@ def _kmeans(X, k, iters=50, seeds=6):
     return best
 
 
-def is_chat_line(text, chat_norm):
+def chat_index(chat):
+    """[(posted second or None, normalized text)] of chat messages worth matching."""
+    out = []
+    for m in chat or []:
+        n = _norm(m.get("text", ""))
+        if len(n) >= 4:
+            out.append((m.get("t"), n))
+    return out
+
+
+def is_chat_line(text, chat_norm, at=None, window=90.0):
+    """True when the line is a chat message read aloud (TTS or the host reading it).
+
+    A message only counts if it was posted in the `window` seconds before the line (source time):
+    matching against the whole stream's chat made the host's own short words (なんだこれ / なるほど /
+    知らないわ) "chat readings" whenever any viewer had typed the same (らっだぁ shorts, 2026-12-10).
+    Lines under 8 characters also need the time and a closer match. `chat_norm` may hold plain
+    strings (no times; then only long lines can match)."""
     t = _norm(text)
-    return len(t) >= 4 and any(len(t) <= len(m) * 1.25 and difflib.SequenceMatcher(None, t, m).ratio() >= 0.7
-                               for m in chat_norm)
+    if len(t) < 4:
+        return False
+    short = len(t) < 8
+    for m in chat_norm:
+        mt, mtext = m if isinstance(m, tuple) else (None, m)
+        timed = at is not None and mt is not None
+        if timed and not (float(at) - window <= float(mt) <= float(at) + 5):
+            continue
+        if short and not timed:
+            continue
+        if len(t) <= len(mtext) * 1.25 and difflib.SequenceMatcher(None, t, mtext).ratio() >= (0.85 if short else 0.7):
+            return True
+    return False
 
 
 def name_clusters(idx, lab, C, chat_lines_spans, k):
@@ -182,7 +210,7 @@ def label_lines(wd, src, duration, clips, chat, on_progress=None, low_hz=155.0, 
     if refs is None:
         return {}
     role = {refs["streamer"]: "配信者", ("high" if refs["streamer"] == "low" else "low"): "相手"}
-    chat_norm = [_norm(m.get("text", "")) for m in chat or [] if len(_norm(m.get("text", ""))) >= 4]
+    chat_norm = chat_index(chat)
     ex = _extractor()
     report = {}
     for c in clips:
@@ -194,7 +222,7 @@ def label_lines(wd, src, duration, clips, chat, on_progress=None, low_hz=155.0, 
         for ln in subs:
             how, conf = "手動", 1.0
             if not ln.get("_forced"):
-                if is_chat_line(ln["text"], chat_norm):
+                if is_chat_line(ln["text"], chat_norm, at=ln.get("start")):
                     ln["speaker"], how = "読み上げ", "チャット一致"
                 else:
                     s, e = float(ln["start"]), float(ln["end"])

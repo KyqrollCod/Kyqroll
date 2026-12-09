@@ -94,7 +94,7 @@ short:
     big_game: {game_zoom: 1.3, game_y: 300, height: 760, x: 470, subs_bottom_y: 1330, badge: {x: 36, y: 1380, size: 210}}   # ゲームを大きく、立ち絵は小さめ
     left: {x: -190, badge: {x: 690, y: 1290, size: 230}}   # 立ち絵を左に（反転はしない。flip: true で反転も可）
     wipe: {game_zoom: 1.18, game_y: 380, hook_y: 110, subs_bottom_y: 1440, wipe_size: 250, wipe_x: 28, badge: {x: 812, y: 395, size: 240}}   # 立ち絵なし・配信者アイコンのワイプ（ゲーム左下）。見出しは最上部、字幕はショートの UI（下約440px・右約140px）より上（オーナー 2026-12-09）
-    blob: {game_zoom: 1.2, game_y: 235, hook_y: 70, subs_bottom_y: 1150, height: 720, x: 170, bottom_overflow: -80, talk_bob: 22, badge: {x: 812, y: 250, size: 220}}   # 描いたキャラ（avatar_faces）を下に大きく。ゲームは上に大きく。参考 @rada_8oku（オーナー 2026-12-10）
+    blob: {game_zoom: 1.2, game_y: 258, hook_y: 62, subs_bottom_y: 1150, height: 720, x: 170, bottom_overflow: -80, talk_bob: 22, badge: {x: 812, y: 250, size: 220}}   # 描いたキャラ（avatar_faces）を下に大きく。ゲームは上に大きく。参考 @rada_8oku（オーナー 2026-12-10）
     small: {game_y: 430, height: 620, x: 560, bottom_overflow: 40, hook_y: 110, subs_bottom_y: 1330, badge: {x: 36, y: 1380, size: 210}}   # ゲーム中央・立ち絵は右下に小さく
   stack:                  # layout: stack（上にゲーム全体、下にゲームの一部を拡大した窓）
     game_y: 250

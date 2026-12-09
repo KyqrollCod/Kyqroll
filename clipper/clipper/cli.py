@@ -440,11 +440,10 @@ def cmd_align(a):
     if not getattr(a, "no_speakers", False) and cast:
         # Named voices (voicebank): `package: {cast: [椎名唯華, 葛葉, ...], host: 椎名唯華}` turns the
         # 配信者/相手 roles into names, so a collab of any size gets the right name, colour and icon.
-        from .diarize import _norm
+        from .diarize import chat_index
         from .voicebank import label_named
         chat_p = os.path.join(wd, "chat.json")
-        chat_norm = [_norm(m.get("text", "")) for m in (load_json(chat_p) if os.path.exists(chat_p) else [])
-                     if len(_norm(m.get("text", ""))) >= 4]
+        chat_norm = chat_index(load_json(chat_p) if os.path.exists(chat_p) else [])
         cnt = label_named(source_path(wd), [c for c in spec.get("clips", []) if c.get("subs")], cast,
                           host=(spec.get("package") or {}).get("host"), chat_norm=chat_norm)
         print("  声の登録で名前を判定: " + "・".join(f"{k} {v}行" for k, v in cnt.items() if not k.startswith("_"))
@@ -494,14 +493,14 @@ def _ml_available():
 
 def _label_by_votes(wd, spec, src):
     """Speakers from several independent methods on voice-only audio (voicevote.py)."""
-    from .diarize import _embed, _extractor, _norm, is_chat_line
+    from .diarize import _embed, _extractor, chat_index, is_chat_line
     from .subs import is_note
     from .voicevote import label
     from .voiceprep import vocals
     pkg = spec.get("package") or {}
     chat_p = os.path.join(wd, "chat.json")
     chat = load_json(chat_p) if os.path.exists(chat_p) else []
-    chat_norm = [_norm(m.get("text", "")) for m in chat if len(_norm(m.get("text", ""))) >= 4]
+    chat_norm = chat_index(chat)
     ex = _extractor()
     lines, segs = [], []
     for c in spec.get("clips", []):
@@ -518,7 +517,7 @@ def _label_by_votes(wd, spec, src):
                 a, b = m - 0.3, m + 0.3
             lines.append(ln)
             segs.append(v[max(0, int((a - s0) * 16000)):max(0, int((b - s0) * 16000))])
-    det = label(lines, segs, lambda x: _embed(ex, x), lambda t: is_chat_line(t, chat_norm), pkg["speaker_gender"])
+    det = label(lines, segs, lambda x: _embed(ex, x), lambda t, at=None: is_chat_line(t, chat_norm, at=at), pkg["speaker_gender"])
     review = [{"clip": next(c["id"] for c in spec["clips"] if ln in (c.get("subs") or [])),
                "at": ln["start"], "text": ln["text"].replace("\n", ""), "speaker": ln["speaker"],
                "conf": ln.get("speaker_conf", 0)}

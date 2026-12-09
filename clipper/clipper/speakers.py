@@ -90,12 +90,11 @@ def label_clips(src, clips, chat=None, low=165.0, high=230.0, min_len=0.5):
         return {}
     # 1) Chat read aloud: the line IS a chat message (not a longer line that quotes one,
     #    like 「〜って言われた」, which is the streamer).
-    chat_n = [_norm(m.get("text", "")) for m in (chat or []) if len(_norm(m.get("text", ""))) >= 4]
+    from .diarize import chat_index, is_chat_line
+    chat_n = chat_index(chat)
 
-    def is_tts(text):
-        t = _norm(text)
-        return len(t) >= 4 and any(len(t) <= len(m) * 1.25 and difflib.SequenceMatcher(None, t, m).ratio() >= 0.7
-                                   for m in chat_n)
+    def is_tts(text, at=None):
+        return is_chat_line(text, chat_n, at=at)
 
     # 2) Pitch where it is unambiguous; 3) otherwise the nearer voice, from confident lines.
     # Embeddings alone did not separate the voices under game audio (all pairs 0.6-0.9 cosine),
@@ -104,7 +103,7 @@ def label_clips(src, clips, chat=None, low=165.0, high=230.0, min_len=0.5):
     for i, (c, ln, v, f0) in enumerate(items):
         if ln.get("speaker"):
             label[i] = ln["speaker"]          # set by hand in the script (@名前:)
-        elif is_tts(ln["text"]):
+        elif is_tts(ln["text"], ln.get("start")):
             label[i] = "読み上げ"
         elif 0 < f0 < low:
             label[i] = "男性"

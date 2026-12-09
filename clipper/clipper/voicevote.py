@@ -78,7 +78,7 @@ def label(lines, segs, embed, chat_line, roles_gender, weights=(1.0, 0.8, 1.0)):
         if ln.get("_forced"):
             d["final"] = ln["speaker"]
             d["how"] = "手動"
-        elif chat_line(ln["text"]):
+        elif chat_line(ln["text"], ln.get("start")):
             ln["speaker"], d["final"], d["how"] = "読み上げ", "読み上げ", "チャット一致"
         elif x is None or len(x) < int(0.3 * SR):
             d["how"] = "音声なし"

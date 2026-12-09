@@ -186,7 +186,7 @@ def label_named(src, clips, cast, host=None, chat_norm=None):
         a0 = float(c["start"])
         audio = _pcm(src, a0, float(c["end"]) - a0)
         for ln in subs:
-            if ln.get("_forced") or (chat_norm and is_chat_line(ln["text"], chat_norm)):
+            if ln.get("_forced") or (chat_norm and is_chat_line(ln["text"], chat_norm, at=ln.get("start"))):
                 continue
             s, e = float(ln["start"]), float(ln["end"])
             if e - s < 0.6:
