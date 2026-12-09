@@ -392,7 +392,7 @@ def cmd_align(a):
         # misheard it (e.g. 気まずい → 行きます): its "unmatched" warning no longer stops the build.
         kept = []
         for w in warn:
-            txt = w.split(": ", 1)[1] if w.startswith("未一致") and ": " in w else None
+            txt = w.split(": ", 1)[1] if w.startswith(("未一致", "注釈・未一致")) and ": " in w else None
             if txt is not None and txt.replace("\n", "").lstrip("*") in pins:
                 print(f"  {c['id']}: 「{txt.replace(chr(10), '')}」は文字起こしと不一致だが、耳で確認済み（sub_at）")
                 continue
