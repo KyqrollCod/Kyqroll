@@ -388,6 +388,16 @@ def cmd_align(a):
                 ln["start"] = pins[key]
                 ln["end"] = min(max(pins[key] + max(dur, 0.6), pins[key] + 0.6), max(nxt, pins[key] + 0.6))
                 print(f"  {c['id']}: 「{key}」の開始を手で指定 {pins[key]}")
+        # A line whose start was checked by ear (sub_at) is trusted even when the stored transcript
+        # misheard it (e.g. 気まずい → 行きます): its "unmatched" warning no longer stops the build.
+        kept = []
+        for w in warn:
+            txt = w.split(": ", 1)[1] if w.startswith("未一致") and ": " in w else None
+            if txt is not None and txt.replace("\n", "").lstrip("*") in pins:
+                print(f"  {c['id']}: 「{txt.replace(chr(10), '')}」は文字起こしと不一致だが、耳で確認済み（sub_at）")
+                continue
+            kept.append(w)
+        warn = kept
         print(f"  {c['id']}: {len(lines)} lines" + "".join(f"\n      - {w}" for w in warn))
         bad |= bool(warn)
     if timing:
