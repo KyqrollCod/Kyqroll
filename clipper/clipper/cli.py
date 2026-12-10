@@ -125,7 +125,7 @@ def cmd_render(a):
     pkg = (load_yaml(os.path.join(wd, "clips.yaml")) or {}).get("package") or {}
     for c in _clips(wd, a.only):
         # Per-video defaults from `package:` (stand-in art, partner name, BGM); a clip may override.
-        for key in ("avatar", "partner_name", "bgm", "avatar_speaker", "partner_speaker", "host", "cards", "bgm_mode", "view_rect", "wipe", "avatar_style", "avatar_faces",
+        for key in ("avatar", "partner_name", "bgm", "avatar_speaker", "partner_speaker", "host", "cards", "bgm_mode", "view_rect", "wipe", "avatar_style", "avatar_faces", "live_avatar", "avatar_cfg",
                     "bgm_db"):
             if key in pkg and key not in c:
                 c[key] = pkg[key]

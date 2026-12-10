@@ -446,7 +446,8 @@ def render_clip(wd, clip, st, gl, out_path, words):
     # gamma: brighten a dark source (3D horror games) before any layout crop. 1.0 = unchanged.
     gam = float(clip.get("gamma", 1.0))
     eq = f",eq=gamma={gam:.2f}" if abs(gam - 1.0) > 1e-3 else ""
-    g.append(f"[0:v]fps={fps},select='{sel}',setpts=N/{fps}/TB{eq}[cv]")
+    cut_vf = f"fps={fps},select='{sel}',setpts=N/{fps}/TB{eq}"
+    g.append(f"[0:v]{cut_vf}[cv]")
     if info["has_audio"]:
         # 1 ms audio frames make the cut sample-accurate enough, and 8 ms fades at every seam
         # (a product of ramps around each boundary) avoid clicks.
@@ -550,7 +551,24 @@ def render_clip(wd, clip, st, gl, out_path, words):
         cur_av = cur_stack
         art = clip.get("avatar") if layout == "avatar" or clip.get("stack_avatar") else None
         faces = clip.get("avatar_faces") if layout == "avatar" else None
-        if faces:
+        live = clip.get("live_avatar") if layout == "avatar" else None
+        if live:
+            # The streamer's own moving avatar, cut out of the stream and shown as big as the game
+            # (owner 2026-12-11). `live_avatar: {rect, key}`; its height / x / y come from the preset.
+            from .live_avatar import ensure
+            lv, lw, lh = ensure(wd, src, live, sw, sh, off, win_end, cut_vf)
+            inputs += ["-i", lv]
+            li = len([x for x in inputs if x == "-i"]) - 1
+            ah = int(av["height"])
+            g.append(f"[{li}:v]fps={fps},split=2[lvc0][lva0]")
+            g.append(f"[lvc0]crop={lw}:{lh}:0:0,scale=-2:{ah}:flags=lanczos,format=gbrp[lvc]")
+            g.append(f"[lva0]crop={lw}:{lh}:{lw}:0,scale=-2:{ah}:flags=lanczos,format=gray[lva]")
+            g.append("[lvc][lva]alphamerge,format=rgba[lvi]")
+            # x: "right" = flush with the right edge (the stream itself cuts the hair there)
+            lx = "W-w" if av.get("x") == "right" else av["x"]
+            g.append(f"[{cur_stack}][lvi]overlay=x={lx}:y={H - ah + int(av['bottom_overflow'])}:eof_action=repeat[clive]")
+            cur_av = "clive"
+        elif faces:
             # A drawn character that moves (owner 2026-12-10, reference @rada_8oku: 「キャラを動かしたり
             # 見せ方を工夫してる」). `avatar_faces: <folder under assets/images>` holding normal / talk /
             # excited / laugh / shock / quiet .png. Each host line picks a face: laugh (笑/ww/はは), shock
