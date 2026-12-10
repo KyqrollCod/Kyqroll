@@ -204,6 +204,7 @@ def label_named(src, clips, cast, host=None, chat_norm=None):
                     ln["speaker"] = host
                 elif role == "相手" and len(others) == 1:
                     ln["speaker"] = others[0]
+                ln.setdefault("speaker", host or "配信者")   # no role labelling ran (e.g. no diar.npz)
                 ln["speaker_conf"] = min(float(ln.get("speaker_conf", 0.5)), 0.55)
                 count["_unsure"] = count.get("_unsure", 0) + 1
             count[ln["speaker"]] = count.get(ln["speaker"], 0) + 1

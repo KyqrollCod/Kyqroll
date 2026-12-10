@@ -538,7 +538,7 @@ def render_clip(wd, clip, st, gl, out_path, words):
         g.append(_zoomed("gv0", vw, vh, zooms, "gv", tuple(clip.get("zoom_focus", (0.5, 0.5)))))
         g.append(f"[bgv][gv]overlay=0:{av['game_y']}[comp0]")
         if layout == "stack":
-            stk = cfg["stack"]
+            stk = {**cfg["stack"], **(clip.get("stack_cfg") or {})}   # per clip: panel_y / panel_h / margin
             py, ph = int(stk["panel_y"]), int(stk["panel_h"])
             g.append(_fill("cvd", clip.get("stack_focus", stk["focus"]), W - 2 * int(stk["margin"]), ph, sw, sh, "det0"))
             g.append(f"[det0]drawbox=x=0:y=0:w=iw:h=ih:color={stk['frame_color']}:t=6[det]")
