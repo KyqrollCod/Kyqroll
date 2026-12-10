@@ -263,6 +263,16 @@ def cmd_qc(a):
                       os.path.join(out_dir, f"{c['id']}_sheet.png"), getattr(a, "asr", None),
                       opening=float((reports.get(c["id"]) or {}).get("opening") or 0.0),
                       fade_ok=float(c.get("game_fades") or 0.0))   # e.g. CoD respawn fades: game_fades: 1.0
+        if c.get("telop_checked"):
+            # The words and speakers were read off the source video's own telops (an edited YouTube video,
+            # 2026-12-11), which beats the speech model on shouted group talk. Needs every line pinned.
+            pins = {str(k).replace("\n", "") for k in (c.get("sub_at") or {})}
+            loose = [ln["text"] for ln in c.get("subs") or [] if ln["text"].replace("\n", "").lstrip("*") not in pins]
+            for k in r["checks"]:
+                if k["name"] == "subtitle_sync" and not k["ok"] and not loose:
+                    k["hard"] = False
+                    k["detail"] = "元動画のテロップで全行を確認済み → 警告のみ。" + k["detail"]
+            r["pass"] = all(k["ok"] for k in r["checks"] if k.get("hard"))
         if c["id"] not in reports:
             # Without the render report the coverage / quiet / opening checks below cannot run, and a
             # PASS would only mean "the file plays" (10/18: a killed build left c03s at 22 % captions
@@ -388,6 +398,13 @@ def cmd_align(a):
                 ln["start"] = pins[key]
                 ln["end"] = min(max(pins[key] + max(dur, 0.6), pins[key] + 0.6), max(nxt, pins[key] + 0.6))
                 print(f"  {c['id']}: 「{key}」の開始を手で指定 {pins[key]}")
+        # Pinned starts are final only now, so a line may still run into the next one (two captions drawn
+        # on top of each other, らっだぁ 2026-12-11). End it where the next caption starts.
+        if pins:
+            by_t = sorted(lines, key=lambda x: float(x["start"]))
+            for x, y in zip(by_t, by_t[1:]):
+                if float(x["end"]) > float(y["start"]):
+                    x["end"] = max(float(x["start"]) + 0.3, float(y["start"]))
         # A line whose start was checked by ear (sub_at) is trusted even when the stored transcript
         # misheard it (e.g. 気まずい → 行きます): its "unmatched" warning no longer stops the build.
         kept = []

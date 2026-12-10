@@ -155,7 +155,7 @@ def auto_se(clip, lines, zooms, mp, st, fmt="short", taken=()):
             continue
         n = n_cat.get(cat, 0)
         n_cat[cat] = n + 1
-        out.append((se_pick(cat, seed + n), t, SE_LEVEL.get(cat, 0.3)))
+        out.append((se_pick(cat, seed + n), t, SE_LEVEL.get(cat, 0.3) * float(cfg.get("se_gain", 1.0))))
         used.append(t)
     return out
 
@@ -580,38 +580,77 @@ def render_clip(wd, clip, st, gl, out_path, words):
             host = [ln for ln in lines if ln.get("speaker") in (clip.get("avatar_speaker", "配信者"), None, "default")]
 
             have = {os.path.splitext(f)[0] for f in os.listdir(fdir) if f.endswith(".png")}
+            # `face_map: {<part of a line>: <face>}` picks a face by hand (owner 2026-12-11: more expressions,
+            # matching what is said); everything else falls back to the words and the tone below.
+            fmap = clip.get("face_map") or {}
+            for part, k in fmap.items():
+                if k not in have:
+                    raise ValueError(f"{clip.get('id')}: face_map の表情「{k}」がありません（{', '.join(sorted(have))}）")
+                if not any(part in ln.get("text", "").replace("\n", "") for ln in host):
+                    raise ValueError(f"{clip.get('id')}: face_map の「{part}」が本人の字幕にありません")
+            used_faces = {}
+
+            def _pick(*keys):
+                """The next available face of a group, rotating, so one mood doesn't always look the same."""
+                ks = [k for k in keys if k in have] or ["talk"]
+                used_faces[keys] = used_faces.get(keys, -1) + 1
+                return ks[used_faces[keys] % len(ks)]
 
             def _face(ln):
-                # Optional faces (an official expression set has more than the six basic ones) are used
-                # only when the folder has them: cry, angry, panic, question (?).
-                txt, tone = ln.get("text", ""), ln.get("tone")
-                opt = [("laugh", r"笑|[wｗ]{2}|はは|ハハ|ふふ|草"), ("cry", r"泣|つら|辛い|悲し|しくしく"),
-                       ("angry", r"怒|キレ|ふざけ|ムカ|許さ"), ("panic", r"やば|ヤバ|焦|まず[いっ]|マズ|助けて"),
-                       ("question", r"[?？]\s*$")]
-                for k, rx in opt:
-                    if (k == "laugh" or k in have) and re.search(rx, txt):
+                txt, tone = ln.get("text", "").replace("\n", ""), ln.get("tone")
+                for part, k in fmap.items():
+                    if part in txt:
                         return k
+                for rx, ks in ((r"笑|[wｗ]{2}|はは|ハハ|ふふ|草", ("laugh", "grin")), (r"泣|つら|辛い|悲し|しくしく", ("cry", "bigcry")),
+                               (r"怒|キレ|ふざけ|ムカ|許さ|うるさ|うるせ|バカ|おい[!！]?$", ("angry", "furious", "fired")),
+                               (r"やば|ヤバ|焦|まず[いっ]|マズ|助けて|待って", ("yabai", "panic")),
+                               (r"終わった|無理|最悪|死ん", ("melt", "limit", "cry")), (r"最高|勝った|やった|ナイス|天才", ("good", "party", "strong")),
+                               (r"[?？]\s*$", ("think", "question", "surprised"))):
+                    if any(k in have for k in ks) and re.search(rx, txt):
+                        return _pick(*ks)
                 if tone == "shout":
-                    return "shock"
+                    return _pick("shock", "scream", "fired")
                 if tone == "whisper":
-                    return "quiet"
+                    return _pick("quiet", "silent")
                 if tone or ln.get("emph"):
-                    return "excited"
+                    return _pick("excited", "cheer", "strong")
                 return "talk"
+            # One face at a time on a timeline. A face stays through the pause after its line (up to 2.5 s);
+            # going straight back to the smile made 「うるさい」 and a death screen look cheerful.
+            track = []
+            hl = sorted(host, key=lambda x: x["start"])
+            for i, ln in enumerate(hl):
+                k = _face(ln)
+                nx = hl[i + 1]["start"] if i + 1 < len(hl) else 1e9
+                hold = min(nx, ln["end"] + (0.15 if k == "talk" else 2.5))
+                track.append((max(0.0, ln["start"]), max(hold, ln["start"] + 0.1), k))
+            # `face_at: [[<source sec>, <face>, <dur>]]`: a reaction where the streamer says nothing (a partner's
+            # line, a death, a reveal). It takes over whatever the lines picked for that span.
+            for sec, k, d_ in clip.get("face_at") or []:
+                if k not in have:
+                    raise ValueError(f"{clip.get('id')}: face_at の表情「{k}」がありません（{', '.join(sorted(have))}）")
+                a0 = mp.to_out_clamped(float(sec))
+                b0 = a0 + float(d_)
+                cut = []
+                for a_, b_, f_ in track:
+                    cut += [(x_, y_, f_) for x_, y_ in ((a_, min(b_, a0)), (max(a_, b0), b_)) if y_ - x_ > 0.05]
+                track = sorted(cut + [(a0, b0, k)])
             spans = {}
-            for ln in host:
-                spans.setdefault(_face(ln), []).append(f"between(t\\,{ln['start']:.3f}\\,{ln['end']:.3f})")
+            for a_, b_, k in track:
+                spans.setdefault(k, []).append(f"(gte(t\\,{a_:.3f})*lt(t\\,{b_:.3f}))")
             talk_all = tree_expr((f"between(t\\,{ln['start']:.3f}\\,{ln['end']:.3f})" for ln in host), "+") or "0"
-            shout = tree_expr(spans.get("shock", []), "+") or "0"
+            shout = tree_expr([f"between(t\\,{ln['start']:.3f}\\,{ln['end']:.3f})" for ln in host
+                               if ln.get("tone") == "shout"], "+") or "0"
+            # A small jump whenever the face changes.
+            changes = [a_ for i, (a_, _, k) in enumerate(track) if k != "talk" and (i == 0 or track[i - 1][2] != k)]
+            jump = tree_expr([f"max(0\\,1-abs(t-{c:.3f}-0.09)/0.12)" for c in changes], "+") or "0"
             hop = float(av.get("talk_bob", 0)) or 22.0
-            yexpr = (f"{y0}+8*sin(2*PI*0.8*t)-{hop}*abs(sin(2*PI*3.2*t))*min(1\\,{talk_all})"
+            yexpr = (f"{y0}+8*sin(2*PI*0.8*t)-{hop}*abs(sin(2*PI*3.2*t))*min(1\\,{talk_all})-{float(av.get('jump', 46))}*min(1\\,{jump})"
                      f"+520*max(0\\,(0.35-t)/0.35)")
             xexpr = f"{av['x']}+14*sin(2*PI*16*t)*min(1\\,{shout})"
-            special = [k for k in ("laugh", "shock", "excited", "quiet", "cry", "angry", "panic", "question")
-                       if spans.get(k)]
-            any_special = tree_expr([tree_expr(spans[k], "+") for k in special], "+") or "0"
+            enables = {k: tree_expr(v, "+") for k, v in spans.items() if k != "talk"}
+            any_special = tree_expr(list(enables.values()), "+") or "0"
             flap = "lt(mod(t*7\\,2)\\,1)"   # mouth open half the time while talking
-            enables = {k: tree_expr(spans[k], "+") for k in special}
             plain = tree_expr(spans.get("talk", []), "+") or "0"
             enables["talk"] = f"min(1\\,{plain})*{flap}"
             enables["normal"] = f"1-min(1\\,{any_special})-min(1\\,{plain})*{flap}"
@@ -735,7 +774,8 @@ def render_clip(wd, clip, st, gl, out_path, words):
             path, cat = se_pick(se["cat"], zlib.crc32(str(clip.get("id", "")).encode()) + n), se["cat"]
         else:
             path, cat = _asset(se["file"], "se"), None
-        vol = float(se.get("volume", SE_LEVEL.get(cat, st["audio"]["se_volume"]) if cat else st["audio"]["se_volume"]))
+        vol = float(se.get("volume", (SE_LEVEL.get(cat, st["audio"]["se_volume"]) if cat else st["audio"]["se_volume"])
+                           * float(cfg.get("se_gain", 1.0))))
         se_items.append((path, mp.to_out_clamped(float(se["at"])), vol))
     if clip.get("auto_se", cfg.get("auto_se", False)):
         se_items += auto_se(clip, lines, zooms, mp, st, fmt, taken=[t for _, t, _ in se_items])
@@ -1099,8 +1139,9 @@ def add_opening(main_path, report, intro, out_path, st, teaser=True, spans=None)
             h, rem = divmod(v, 3600)
             mi, s = divmod(rem, 60)
             return f"{int(h)}:{int(mi):02d}:{s:05.2f}"
-        return f"Dialogue: {m.group(1)},{fmt(ts(m.group(2)) + opening)},{fmt(ts(m.group(3)) + opening)},"
-    txt = re.sub(r"Dialogue: (\d+),([^,]+),([^,]+),", sh, txt)
+        return f"{m.group(1)}: {m.group(2)},{fmt(ts(m.group(3)) + opening)},{fmt(ts(m.group(4)) + opening)},"
+    # `Comment:` lines carry the speaker icons' times for qc caption_icon: shift them too.
+    txt = re.sub(r"(Dialogue|Comment): (\d+),([^,]+),([^,]+),", sh, txt)
     with open(ass, "w", encoding="utf-8-sig") as fh:
         fh.write(txt)
     report.update(opening=round(opening, 2), teaser=spans, duration=round(report["duration"] + opening, 2))
