@@ -166,6 +166,35 @@ def _caption_frame_checks(txt, fmt, st, W, add):
             chars = len(re.sub(r"\s", "", text.replace("\\N", "")))
             if d < 1.0 or chars / max(d, 0.01) > 9.0:
                 pace.append(f"{a[2:]}『{text.replace(chr(92) + 'N', '')[:10]}』{d:.1f}秒{chars}字")
+    # caption_icon (owner 2026-12-10): a caption must not cover a speaker's round icon at all
+    # (「文字で隠れた配信者とそのリスナーに失礼」). subs.py writes each icon as a `Comment: …,Card,…,x y size`
+    # line; the caption box is its drawn width × rows × font size at its largest scale.
+    cards = [(_ts(a), _ts(b), *map(int, v.split())) for a, b, v in
+             re.findall(r"^Comment: \d+,([^,]+),([^,]+),Card,[^,]*,\d+,\d+,\d+,[^,]*,(.*)$", txt, re.M)]
+    hits = []
+    if cards:
+        for m in re.finditer(r"^Dialogue: \d+,([^,]+),([^,]+),SubOuter,[^,]*,\d+,\d+,\d+,[^,]*,(.*)$", txt, re.M):
+            a, b, body = _ts(m.group(1)), _ts(m.group(2)), m.group(3)
+            family, size, outline = styles["SubOuter"]
+            tags = "".join(re.findall(r"\{([^}]*)\}", body))
+            pm = re.search(r"\\an(\d)\\pos\((-?\d+),(-?\d+)\)", tags)
+            text = re.sub(r"\{[^}]*\}", "", body)
+            rows = [r for r in text.split("\\N") if r]
+            if not pm or not rows:
+                continue
+            an, px, py = int(pm.group(1)), int(pm.group(2)), int(pm.group(3))
+            k = max([int(v) for v in re.findall(r"\\fscx(\d+)", tags)] or [100]) / 100
+            fn = re.findall(r"\\fn([^\\}]+)", tags)
+            ft = _face(st, fn[-1] if fn else family, size)
+            w = max(ft.getlength(r) for r in rows) * k + 2 * outline
+            h = len(rows) * size * k
+            x0 = px - w / 2 if an in (2, 5, 8) else px if an in (1, 4, 7) else px - w
+            y0 = py - h if an in (1, 2, 3) else py - h / 2 if an in (4, 5, 6) else py
+            for ca, cb, cx, cy, cs in cards:
+                if a < cb and ca < b and x0 < cx + cs and cx < x0 + w and y0 < cy + cs and cy < y0 + h:
+                    hits.append(f"{m.group(1)[2:]}『{text.replace(chr(92) + 'N', '')[:10]}』")
+                    break
+        add("caption_icon", not hits, f"字幕が丸アイコンに重なる {len(hits)}行 {hits[:3]}")
     lim_txt = f"画面幅の80%＝{limit:.0f}px" if fmt == "long" else f"画面幅 {W}px"
     add("caption_width", not off and not over,
         f"画面からはみ出す {len(off)}行・{lim_txt}を超える {len(over)}行 {(off + over)[:3]}")

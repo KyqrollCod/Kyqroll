@@ -778,6 +778,8 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
     from .render import card_slot, card_speakers
     carded = card_speakers(clip) if (cfg.get("card") or {}).get("enabled", True) else {}
     cx0, cy0, csz = card_slot(cfg, fmt)
+    bd = (clip.get("_av") or {}).get("badge")      # same spot render.speaker_cards uses
+    card_box = (int(bd["x"]), int(bd["y"]), int(bd.get("size", csz))) if fmt == "short" and bd else (cx0, cy0, csz)
     bottom = sc["bottom_y"]
     if layout in ("avatar", "stack"):
         bottom = (clip.get("_av") or cfg.get("avatar") or {}).get("subs_bottom_y", bottom)
@@ -820,6 +822,19 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
                 w = right - left
             if cx + w / 2 > right:
                 x = int(right - w / 2)
+            # Owner 2026-12-10: the caption must never cover the speaker's icon (「文字で隠れた配信者と
+            # そのリスナーに失礼」). When this line's speaker card overlaps the caption block, the row
+            # moves to the right of the icon and shrinks to fit the span between icon and UI column.
+            if ln.get("speaker") in carded:
+                bx, by, bsz = card_box
+                row_h = sc["font_size"] * scale / 100      # same box qc.caption_icon uses
+                top = bottom - len(rows) * row_h
+                if by < bottom and by + bsz > top:
+                    left2 = bx + bsz + 18
+                    if w > right - left2:
+                        scale = int(scale * (right - left2 - ol) / (w - ol))
+                        w = right - left2
+                    x = max(x, int(left2 + w / 2))
         elif fmt == "long":
             # Bigger long-video telops (reference channels): an emphasised full row must not run off
             # the 1920 px frame either.
@@ -846,6 +861,10 @@ def build_ass(fmt, st, clip, lines_out, duration, layout):
         if fmt == "long" and ln.get("speaker") in carded:
             # a carded partner's line sits beside their icon at the top-left (biiino / V好き style)
             pos = f"\\an7\\pos({cx0 + csz + 24},{cy0 + int(csz * 0.12)})"
+        if ln.get("speaker") in carded:
+            # where render.speaker_cards draws this speaker's icon, for qc's caption_icon check
+            bx, by, bsz = card_box if fmt == "short" else (cx0, cy0, csz)
+            doc.append(f"Comment: 0,{_ts(ln['start'])},{_ts(ln['end'])},Card,,0,0,0,,{bx} {by} {bsz}\n")
         doc.append(_event(1, ln["start"], ln["end"], "SubOuter", f"{{{pos}{pop_out}}}{body}"))
         inner = body
         if tones_on and not ln.get("emph") and tone != "whisper":
