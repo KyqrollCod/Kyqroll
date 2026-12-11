@@ -14,6 +14,10 @@ live_avatar (package or clip):
   margin: 22              how far outside its usual place the avatar may go, px. Small (5) for one that barely
                           moves: background touching the hair is then cut tight. Large for one that sways.
   outline: 7              white outline, source pixels
+  pad: [l, t, r, b]       optional, 0..1 of the frame: the model also sees this much around rect (clamped to the
+                          frame). A close crop of a dark hat on a dark game loses the hat; with context it stays.
+  gamma: 0.5              optional: brighten what the model sees (never the picture) when hat / hair are as dark
+                          as the background
 """
 import hashlib
 import json
@@ -36,6 +40,14 @@ def ensure(wd, src, spec, sw, sh, off, end, vf):
     job = {"src": src, "off": off, "end": end, "vf": f"{vf},fps={FPS},crop={cw}:{ch}:{cx}:{cy}",
            "w": cw, "h": ch, "key": spec.get("key"), "exclude": spec.get("exclude"), "outline": int(spec.get("outline", 7)),
            "margin": int(spec.get("margin", 22)), "v": VERSION}
+    if spec.get("pad"):         # only when set, so the caches of other clips stay valid
+        l, t, r, b = (float(v) for v in spec["pad"])
+        l, t = min(int(sw * l), cx), min(int(sh * t), cy)
+        r, b = min(int(sw * r), sw - cw - cx), min(int(sh * b), sh - ch - cy)
+        job["vf"] = f"{vf},fps={FPS},format=bgr24,crop={cw + l + r}:{ch + t + b}:{cx - l}:{cy - t}"
+        job["pad"] = [l, t, r, b]
+    if spec.get("gamma"):
+        job["gamma"] = float(spec["gamma"])
     tag = hashlib.sha1(json.dumps(job, sort_keys=True).encode()).hexdigest()[:12]
     out = os.path.join(wd, "cache", f"live_avatar_{tag}.mkv")
     if not os.path.exists(out):
@@ -74,12 +86,19 @@ def _main(out):
     R = 7                                   # frames on each side for the temporal vote
     ell = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
 
-    def matte(f):
-        rgb = cv2.resize(f, (1024, 1024), interpolation=cv2.INTER_LINEAR)[:, :, ::-1].astype(np.float32)
+    pl, pt, pr, pb = job.get("pad") or (0, 0, 0, 0)
+    fw, fh = w + pl + pr, h + pt + pb       # what ffmpeg hands over: the crop plus its context
+    gm = job.get("gamma")
+    lut = (255 * (np.arange(256) / 255.0) ** gm).astype(np.uint8) if gm else None
+
+    def matte(full):
+        f = full[pt:pt + h, pl:pl + w]
+        seen = cv2.LUT(full, lut) if gm else full
+        rgb = cv2.resize(seen, (1024, 1024), interpolation=cv2.INTER_LINEAR)[:, :, ::-1].astype(np.float32)
         rgb = rgb / max(rgb.max(), 1e-6) - mean
         p = net.run(None, {name: rgb.transpose(2, 0, 1)[None].astype(np.float32)})[0][0, 0]
         p = (p - p.min()) / max(p.max() - p.min(), 1e-6)
-        a = cv2.resize(p, (w, h), interpolation=cv2.INTER_LINEAR)
+        a = cv2.resize(p, (fw, fh), interpolation=cv2.INTER_LINEAR)[pt:pt + h, pl:pl + w]
         a = np.clip((a - 0.45) / 0.45, 0, 1)            # half-kept background goes away
         if keys:
             kk = np.zeros((h, w), np.uint8)
@@ -117,12 +136,12 @@ def _main(out):
     # All frames in memory: a 60 s clip is about 1,800 crops, ~1.5 GB.
     frames, mats = [], []
     while True:
-        raw = dec.stdout.read(w * h * 3)
-        if len(raw) < w * h * 3:
+        raw = dec.stdout.read(fw * fh * 3)
+        if len(raw) < fw * fh * 3:
             break
-        f = np.frombuffer(raw, np.uint8).reshape(h, w, 3)
-        frames.append(f)
-        mats.append(matte(f))
+        full = np.frombuffer(raw, np.uint8).reshape(fh, fw, 3)
+        frames.append(full[pt:pt + h, pl:pl + w].copy() if job.get("pad") else full)
+        mats.append(matte(full))
     n = len(frames)
     if n:
         # Where the avatar is in at least a quarter of the clip, plus a margin for its sway.
