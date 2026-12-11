@@ -406,7 +406,7 @@ def cmd_align(a):
             for x, y in zip(by_t, by_t[1:] + [{"start": s1}]):
                 txt = x["text"].replace("\n", "").lstrip("*")
                 if txt in pins:
-                    punch = x["text"].lstrip().startswith("*")   # the punch line stays a beat longer
+                    punch = x.get("emph")   # (`*` in the script) the punch line stays a beat longer
                     read = float(x["start"]) + max(1.8 if punch else 0.9, 0.3 + 0.14 * len(txt))
                     x["end"] = max(float(x["end"]), min(read, float(y["start"])))
             for x, y in zip(by_t, by_t[1:]):
