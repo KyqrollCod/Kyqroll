@@ -402,6 +402,13 @@ def cmd_align(a):
         # on top of each other, らっだぁ 2026-12-11). End it where the next caption starts.
         if pins:
             by_t = sorted(lines, key=lambda x: float(x["start"]))
+            # ...and keep it up long enough to read (12 characters vanished after 0.6 s, GTA clip 2026-12-11).
+            for x, y in zip(by_t, by_t[1:] + [{"start": s1}]):
+                txt = x["text"].replace("\n", "").lstrip("*")
+                if txt in pins:
+                    punch = x["text"].lstrip().startswith("*")   # the punch line stays a beat longer
+                    read = float(x["start"]) + max(1.8 if punch else 0.9, 0.3 + 0.14 * len(txt))
+                    x["end"] = max(float(x["end"]), min(read, float(y["start"])))
             for x, y in zip(by_t, by_t[1:]):
                 if float(x["end"]) > float(y["start"]):
                     x["end"] = max(float(x["start"]) + 0.3, float(y["start"]))
@@ -575,6 +582,9 @@ def preflight(wd, only=None):
             continue
         words = words if words is not None else load_words(wd)
         for t, before, after, sug in edge_problems(words, c["segments"]):
+            if c.get("edges_checked"):    # three people shouting at once have no clean edge; cut by eye on the telops
+                print(f"  {c['id']}: segments の端 {t} は語の途中（…{before}|{after}…）だが確認済み（edges_checked）")
+                continue
             probs.append(f"{c['id']}: segments の端 {t} が語の途中（…{before}|{after}…）"
                          + (f" ← 近い文の切れ目 {sug}" if sug is not None else " ← 前後8秒に文の切れ目なし、場面を選び直す"))
     return probs
